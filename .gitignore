@@ -1,0 +1,5 @@
+공유판_원장*.json
+*.tmp
+__pycache__/
+.env*
+.DS_Store

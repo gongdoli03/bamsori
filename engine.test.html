@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>엔진 테스트</title>
+<style>body{font:13px/1.5 Menlo,monospace;padding:16px}.ok{color:#137333}.ng{color:#c5221f;font-weight:700}</style>
+</head>
+<body>
+<h1 id="sum">…</h1>
+<pre id="out"></pre>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script>
+const E = Engine, D = DATA;
+const lines = []; let pass = 0, fail = 0;
+function eq(name, got, want) {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  ok ? pass++ : fail++;
+  lines.push(`<span class="${ok ? 'ok' : 'ng'}">${ok ? 'PASS' : 'FAIL'}</span> ${name}` + (ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`));
+}
+const near = (a, b, tol) => Math.abs(a - b) <= tol;
+const pct = (x) => Math.round(x * 1000) / 10;
+function run(st, a) { const r = E.reduce(D, st, a); return r; }
+
+try {
+// ── 기획안 4-2·4-3 숫자 ──────────────────────────
+const t1 = E.splitTrade(24, 250, 0);
+eq('가게 간 24 SP = 6,000원 → 4,200/900/600/300', [t1.total, t1.seller, t1.resident, t1.mgmt, t1.platform], [6000, 4200, 900, 600, 300]);
+const n1 = E.splitNew(24, 340);
+eq('신당5동 신규 24 SP = 8,160원 → 주민 60%', [n1.total, n1.resident, n1.mgmt, n1.platform], [8160, 4896, 2448, 816]);
+const t2 = E.splitTrade(24, 250, 1);
+eq('보정 걸린 슬롯 할증 ×1.3 → 325원/SP, 할증분 반반', [t2.unit, t2.total, t2.seller, t2.resident, t2.mgmt], [325, 7800, 4200, 1800, 1500]);
+eq('분배 합계 = 거래액', t2.seller + t2.resident + t2.mgmt + t2.platform, t2.total);
+eq('신당5동 연간 신규 SP 49,920 × 340원 ≈ 1,700만 원', Math.round(960 * 52 * 340 / 1e4), 1697);
+eq('예보: 인파 +10% → +0.9dB', Math.round(E.forecast(0, 10, 2).db * 10) / 10, 0.9);
+eq('예보 위험도: 을지로 01–03시 중앙값 9.18 → 높음', E.forecast(E.median(D.zones.euljiro.inc['01-03']), 0, 2).risk, 'high');
+eq('상한: 12㎡ × 2시간 × (1−0.7×0.5)', E.capSP(12, 2, 0.5), 15);
+eq('증가분: 평일이 기준선보다 1dB 오르면 더함', E.increment(60, 52, 51), 9);
+
+// ── 소음보정 규칙 ───────────────────────────────
+const eu = D.zones.euljiro.inc;
+eq('을지로 4주 중앙값 01–03시', Math.round(E.median(eu['01-03']) * 100) / 100, 9.18);
+eq('01–03시 중앙값 > +2 → ×0.8', E.nextLevel(eu['01-03'], 2, 0), 1);
+eq('23–01시 중앙값 3.16 > +3 → ×0.8', E.nextLevel(eu['23-01'], 3, 0), 1);
+eq('21–23시 중앙값 2.19 ≤ +3 → 그대로', E.nextLevel(eu['21-23'], 3, 0), 0);
+eq('최대 두 단계', E.nextLevel([9, 9, 9, 9], 2, 2), 2);
+eq('중앙값·최근 2주 모두 이내 → 한 단계 회복', E.nextLevel([5, 1, 1, 1], 2, 2), 1);
+eq('중앙값 이내여도 최근 2주 중 하나 넘으면 회복 안 함', E.nextLevel([1, 1, 1, 5], 2, 1), 1);
+eq('한 주만 튄 곳은 안 걸림 (중앙값)', E.nextLevel([1, 1, 12, 1], 2, 0), 0);
+eq('2주씩 번갈아 시끄러운 곳은 걸림', E.nextLevel([5, 1, 5, 5], 2, 0), 1);
+
+// ── 3안 비교 (기획안 4-4) ───────────────────────
+const lv1 = { '21-23': 0, '23-01': 1, '01-03': 1, '03-05': 1 };
+const lv2 = { '21-23': 0, '23-01': 2, '01-03': 2, '03-05': 2 };
+const c1 = E.compare(lv1, D.sales);
+eq('23시 일괄 금지 41%', pct(c1.banAll), 41.1);
+eq('밤소리 예산 첫 주 7.8%', pct(c1.bam), 7.8);
+eq('밤소리 예산 최대 14.1%', pct(E.impact(lv2, D.sales)), 14.1);
+
+// ── 주차 시뮬레이션 ─────────────────────────────
+const sim = E.simulateWeeks(D.zones.euljiro, D.slots, D.sales, 'bam');
+eq('시범 1주 단계 = 23–01·01–03·03–05시 ×0.8', [sim[4].lvl['21-23'], sim[4].lvl['23-01'], sim[4].lvl['01-03'], sim[4].lvl['03-05']], [0, 1, 1, 1]);
+eq('시범 1주 영향 7.8%', pct(sim[4].impact), 7.8);
+eq('12주 모두 계산', sim.length, 12);
+const sd = E.simulateWeeks(D.zones.sindang, D.slots, D.sales, 'bam');
+eq('신당5동 조용 → 23–01시 신규 예산 계속 열림', sd.slice(4).every((w) => w.newOn['23-01']), true);
+const sdLoud = E.simulateWeeks(D.zones.sindang, D.slots, D.sales, 'bam', { loud: true, noisyWeeks: [4, 5, 6, 7] });
+eq('신당5동 시끄러워지면 언젠가 신규 판매 중지', sdLoud.slice(4).some((w) => !w.newOn['23-01']), true);
+
+// ── 원장: 기획안 4-2 시나리오 ────────────────────
+let st = E.createState(D);
+eq('을지로 21–23시 골목 예산 960 SP', st.zones.euljiro.slots['21-23'].totalSP, 960);
+eq('신당5동 23–01시 기존 예산 없음 (23시 금지)', st.zones.sindang.slots['23-01'].totalSP, 0);
+eq('상인 A 시작 보유 48 SP', st.shops.A.hold['21-23'], 48);
+
+// A: 21시에 접음 → 12㎡만 등록 → 남는 24 SP 자동 매물
+let r = run(st, { type: 'REGISTER', shop: 'A', slot: '21-23', area: 12 });
+eq('A 12㎡ 등록 성공', r.ok, true);
+eq('남는 24 SP 자동 매물 250원', [r.result.listing.sp, r.result.listing.unit], [24, 250]);
+st = r.state; const L1 = r.result.listing;
+
+// 동시 구매: B와 가게 3이 같은 매물(version 0)을 동시에 주문
+const rb = run(st, { type: 'BUY', buyer: 'B', listing: L1.id, version: 0 });
+const rc = run(rb.state, { type: 'BUY', buyer: 'euljiro-03', listing: L1.id, version: 0 });
+eq('B 체결', rb.ok, true);
+eq('B 분배 4,200/900/600/300', [rb.result.trade.split.seller, rb.result.trade.split.resident, rb.result.trade.split.mgmt, rb.result.trade.split.platform], [4200, 900, 600, 300]);
+eq('동시 주문 두 번째는 막힘', [rc.ok, rc.error], [false, 'ALREADY_FILLED']);
+st = rb.state;
+eq('B 보유 48 → 72 SP', st.shops.B.hold['21-23'], 72);
+eq('A 보유 48 → 24 SP', st.shops.A.hold['21-23'], 24);
+eq('주민 기금 900원', st.funds.euljiro.resident, 900);
+
+// 부분 체결 뒤 옛 version으로 주문 → STALE
+let s2 = run(st, { type: 'LIST', shop: 'euljiro-05', slot: '21-23', sp: 10 });
+// 가게 5는 등록 24㎡ = 48 SP 사용 중이라 팔 게 없음
+eq('쓰는 중인 예산은 못 팖', [s2.ok, s2.error], [false, 'NOT_ENOUGH']);
+s2 = run(st, { type: 'REGISTER', shop: 'euljiro-05', slot: '21-23', area: 0 });
+const L2 = s2.result.listing;
+let p1 = run(s2.state, { type: 'BUY', buyer: 'euljiro-06', listing: L2.id, sp: 10, version: 0 });
+let p2 = run(p1.state, { type: 'BUY', buyer: 'euljiro-07', listing: L2.id, sp: 10, version: 0 });
+eq('부분 체결 후 옛 화면 주문 → STALE', [p1.ok, p2.ok, p2.error], [true, false, 'STALE']);
+
+// 예산 초과 등록
+r = run(st, { type: 'REGISTER', shop: 'B', slot: '21-23', area: 40 });
+eq('B 40㎡ 등록 = 80 SP > 72 → 예산 초과', [r.ok, r.error], [false, 'OVER_BUDGET']);
+r = run(st, { type: 'REGISTER', shop: 'B', slot: '21-23', area: 36 });
+eq('B 36㎡(= 72 SP) 등록은 됨', r.ok, true);
+
+// 보유 한도: 21–23시 (960 + 신규 480) × 30% = 432
+eq('을지로 21–23시 보유 한도 432 SP', E.holdLimit(st, 'euljiro', '21-23'), 432);
+let big = st;
+['euljiro-03', 'euljiro-04', 'euljiro-05', 'euljiro-06', 'euljiro-07', 'euljiro-08', 'euljiro-09', 'euljiro-10'].forEach((id) => {
+  big = run(big, { type: 'REGISTER', shop: id, slot: '21-23', area: 0 }).state;
+});
+const opens = big.listings.filter((l) => l.status === 'open' && l.slot === '21-23');
+let hb = big, lastErr = null;
+for (const l of opens) { const x = run(hb, { type: 'BUY', buyer: 'B', listing: l.id }); if (x.ok) hb = x.state; else { lastErr = x.error; break; } }
+eq('B가 계속 사면 한도에서 막힘', lastErr, 'HOLD_LIMIT');
+eq('막히기 전까지 B 보유 ≤ 432', hb.shops.B.hold['21-23'] <= 432, true);
+eq('자기 매물은 못 삼', run(big, { type: 'BUY', buyer: 'euljiro-03', listing: opens[0].id }).error, 'SELF_TRADE');
+eq('다른 골목 매물은 못 삼', run(big, { type: 'BUY', buyer: 'C', listing: opens[0].id }).error, 'OTHER_ZONE');
+
+// 신당5동 신규 예산
+let sn = run(st, { type: 'LIST_NEW', zone: 'sindang', slot: '23-01', sp: 24 });
+eq('신당5동 23–01시 신규 예산 매물', sn.ok, true);
+let sc = run(sn.state, { type: 'BUY', buyer: 'C', listing: sn.result.listing.id });
+eq('C 신규 24 SP = 8,160원, 주민 기금 4,896원', [sc.result.trade.split.total, sc.state.funds.sindang.resident], [8160, 4896]);
+eq('C 23–01시 보유 0 → 24', sc.state.shops.C.hold['23-01'], 24);
+eq('C 23–01시 12㎡ 등록 가능', run(sc.state, { type: 'REGISTER', shop: 'C', slot: '23-01', area: 12 }).ok, true);
+eq('신규 슬롯이 아니면 못 팖', run(st, { type: 'LIST_NEW', zone: 'sindang', slot: '21-23', sp: 24 }).error, 'NOT_NEW_SLOT');
+
+// 밤 마감: 산 예산은 반납, 돈은 남음
+let night = run(sc.state, { type: 'END_NIGHT' }).state;
+eq('밤 마감 → B 72 → 48, A 24 → 48 (사용권은 그 밤만)', [night.shops.B.hold['21-23'], night.shops.A.hold['21-23']], [48, 48]);
+eq('밤 마감 → C 23–01시 24 → 0', night.shops.C.hold['23-01'], 0);
+eq('밤 마감 후에도 기금은 남음', [night.funds.euljiro.resident, night.funds.sindang.resident], [900, 4896]);
+eq('안 팔린 매물 만료 → 다음 밤엔 A의 남는 24 SP만 다시 자동 매물', night.listings.filter((l) => l.status === 'open').map((l) => [l.seller, l.slot, l.sp, l.auto]), [['A', '21-23', 24, true]]);
+
+// 주 마감: 11월 4주가 이미 history → 을지로 23–05시 ×0.8, 신규 예산은 21–23시라 계속
+let wk = run(night, { type: 'CLOSE_WEEK', inc: {} });
+const ev = E.zoneView(D, wk.state, 'euljiro');
+eq('주 마감 → 을지로 단계 [0,1,1,1]', ev.map((x) => x.level), [0, 1, 1, 1]);
+eq('01–03시 골목 예산 960 → 768 (×0.8)', wk.state.zones.euljiro.slots['01-03'].totalSP, 768);
+eq('01–03시 가게 보유 합계 = 768', Object.values(wk.state.shops).filter((s) => s.zone === 'euljiro').reduce((a, s) => a + s.hold['01-03'], 0), 768);
+eq('01–03시 거래 가격 할증 325원', ev[2].unit, 325);
+eq('을지로 21–23시 신규 예산은 열림', ev[0].newOpen, true);
+
+// 신당5동이 시끄러워진 주가 4주 중 3주 → 23–01시 신규 판매 중지
+let loud = wk.state;
+[3.5, 3.6, 3.4].forEach((v) => { loud = run(loud, { type: 'CLOSE_WEEK', inc: { sindang: { '23-01': v } } }).state; });
+eq('신당5동 23–01시 보정 걸림', loud.zones.sindang.slots['23-01'].level >= 1, true);
+eq('보정 걸린 슬롯 신규 판매 막힘', run(loud, { type: 'LIST_NEW', zone: 'sindang', slot: '23-01', sp: 24 }).error, 'NEW_BLOCKED');
+const lvTrace = [];
+[0.2, 0.1, 0.0].forEach((v) => { loud = run(loud, { type: 'CLOSE_WEEK', inc: { sindang: { '23-01': v } } }).state; lvTrace.push(loud.zones.sindang.slots['23-01'].level); });
+eq('조용한 주가 와도 중앙값이 내려올 때까지 단계 유지 → 한 단계씩 회복', lvTrace, [2, 1, 0]);
+eq('조용해지면 회복 → 다시 판매', run(loud, { type: 'LIST_NEW', zone: 'sindang', slot: '23-01', sp: 24 }).ok, true);
+
+// 줄어든 몫은 그 시간에 쓴 가게에서 먼저
+let cutSt = E.createState(D);
+['euljiro-03', 'euljiro-04', 'euljiro-05', 'euljiro-06', 'euljiro-07', 'euljiro-08', 'euljiro-09', 'euljiro-10', 'euljiro-11', 'euljiro-12'].forEach((id) => {
+  cutSt = run(cutSt, { type: 'REGISTER', shop: id, slot: '01-03', area: 0 }).state;
+});
+cutSt = run(cutSt, { type: 'CLOSE_WEEK', inc: {} }).state;
+eq('01–03시에 안 쓴 가게는 그대로 48', cutSt.shops['euljiro-03'].hold['01-03'], 48);
+eq('쓴 가게에서 먼저 뺌 (48 → 38 이하)', cutSt.shops['euljiro-13'].hold['01-03'] <= 38, true);
+
+// 주민 신고
+let rs = E.createState(D);
+let rp = run(rs, { type: 'REPORT', resident: 'r1', shop: 'A', slot: '23-01', observedArea: 30, photo: true });
+eq('등록 24㎡보다 넓은 30㎡ → 확인', [rp.ok, rp.result.report.confirmed], [true, true]);
+eq('확인된 가게 몫 ×0.8 → 48 → 38', E.usable(rp.state, rp.state.shops.A, '23-01'), 38);
+let rp2 = run(rp.state, { type: 'REPORT', resident: 'r1', shop: 'B', slot: '23-01', observedArea: 20 });
+eq('등록 범위 안이면 확인 안 됨', rp2.result.report.confirmed, false);
+let rp3 = run(rp2.state, { type: 'REPORT', resident: 'r1', shop: 'B', slot: '23-01', observedArea: 20 });
+let rp4 = run(rp3.state, { type: 'REPORT', resident: 'r1', shop: 'B', slot: '23-01', observedArea: 20 });
+eq('하루 3회 넘으면 막힘', [rp3.ok, rp4.ok, rp4.error], [true, false, 'REPORT_LIMIT']);
+let pen = rp3.state;
+for (let i = 0; i < 4; i++) pen = run(pen, { type: 'END_NIGHT' }).state;
+eq('다음 날엔 다시 신고 가능', run(pen, { type: 'REPORT', resident: 'r1', shop: 'B', slot: '23-01', observedArea: 20 }).ok, true);
+eq('영업 밤 3번 무사고 → 벌점 해제', pen.shops.A.penalty, null);
+
+// 기금 투표
+let vt = E.createState(D);
+vt = run(vt, { type: 'VOTE', zone: 'sindang', resident: 'r1', option: 'window' }).state;
+vt = run(vt, { type: 'VOTE', zone: 'sindang', resident: 'r2', option: 'window' }).state;
+vt = run(vt, { type: 'VOTE', zone: 'sindang', resident: 'r1', option: 'sleep' }).state;
+eq('1명 1표, 다시 투표하면 바뀜', E.tally(vt, 'sindang'), { window: 1, sleep: 1, clean: 0 });
+
+// 원장은 JSON으로 저장 가능 + reduce는 원래 상태를 안 바꿈
+const before = JSON.stringify(st);
+run(st, { type: 'BUY', buyer: 'B', listing: 'L999' });
+run(st, { type: 'END_NIGHT' });
+eq('reduce는 입력 상태를 바꾸지 않음', JSON.stringify(st) === before, true);
+eq('상태는 JSON 왕복 가능', JSON.parse(JSON.stringify(st)).shops.B.hold['21-23'], 72);
+} catch (e) { fail++; lines.push(`<span class="ng">ERROR</span> ${e.stack}`); }
+
+document.getElementById('out').innerHTML = lines.join('\n');
+document.getElementById('sum').textContent = `${fail ? 'FAIL' : 'PASS'} ${pass}/${pass + fail}`;
+document.title = `${fail ? 'FAIL' : 'PASS'} ${pass}/${pass + fail}`;
+</script>
+</body>
+</html>
