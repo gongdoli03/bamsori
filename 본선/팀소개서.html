@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>반딧불이 — 팀 소개서</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    width: 210mm; height: 297mm; overflow: hidden;
+    font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    color: #1d2230; font-size: 10.2pt; line-height: 1.5;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .top {
+    background: #141b33; color: #fff; padding: 11mm 16mm 7.5mm; position: relative;
+  }
+  .event { font-size: 9pt; letter-spacing: .04em; color: #b9c1dc; margin: 0 0 3mm; }
+  .event b { color: #ffd84d; font-weight: 700; }
+  h1 { font-size: 30pt; line-height: 1.1; margin: 0; letter-spacing: -.01em; }
+  h1 .dot { display: inline-block; width: 9pt; height: 9pt; border-radius: 50%; background: #ffd84d;
+            box-shadow: 0 0 10pt 3pt rgba(255,216,77,.55); vertical-align: 14pt; margin-left: 4pt; }
+  .svc { font-size: 13pt; margin: 2.5mm 0 0; color: #e7eaf5; }
+  .svc b { color: #ffd84d; }
+  .tag { display: inline-block; font-size: 8.6pt; border: 1px solid #5d6788; color: #d6dbee;
+         border-radius: 20pt; padding: 1pt 8pt; margin-left: 6pt; vertical-align: 2pt; }
+  .one { margin: 4mm 0 0; font-size: 11pt; color: #fff; border-left: 3px solid #ffd84d; padding-left: 9pt; }
+
+  .wrap { padding: 6.5mm 16mm 0; }
+  body * { word-break: keep-all; }
+  h2 { font-size: 12pt; margin: 0 0 3mm; color: #141b33; display: flex; align-items: center; gap: 6pt; }
+  h2::before { content: ""; width: 4pt; height: 12pt; background: #ffd84d; border-radius: 1pt; }
+  section { margin-bottom: 5mm; }
+
+  .members { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .card { display: flex; gap: 5mm; border: 1px solid #dfe3ee; border-radius: 6pt; padding: 4mm; background: #f8f9fc; }
+  .card img { width: 30mm; height: 38.6mm; object-fit: cover; border-radius: 4pt; flex: none; }
+  .role { font-size: 8.6pt; font-weight: 700; color: #8a6a00; background: #fff3c2; border-radius: 3pt;
+          padding: 1pt 6pt; display: inline-block; }
+  .name { font-size: 15pt; font-weight: 800; margin: 2pt 0 0; color: #141b33; }
+  .aff { font-size: 9.4pt; color: #4b5266; margin: 0 0 2.5mm; }
+  .card ul { margin: 0; padding-left: 12pt; font-size: 9.3pt; line-height: 1.45; }
+  .card li { margin-bottom: 1pt; }
+  .dev { font-size: 8.6pt; color: #4b5266; margin-top: 2mm; }
+
+  .prob { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+  .stat { border-top: 2px solid #141b33; padding-top: 2.5mm; }
+  .stat .n { font-size: 17pt; font-weight: 800; color: #141b33; line-height: 1.15; }
+  .stat .n small { font-size: 10pt; font-weight: 700; }
+  .stat p { margin: 1.5mm 0 0; font-size: 9.2pt; color: #3a4053; }
+
+  .flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+  .step { background: #141b33; color: #fff; border-radius: 6pt; padding: 3.5mm 4mm; }
+  .step .k { color: #ffd84d; font-weight: 800; font-size: 9pt; }
+  .step .t { font-weight: 700; font-size: 10.6pt; margin: 1pt 0 1.5mm; }
+  .step p { margin: 0; font-size: 8.9pt; color: #d3d8ea; line-height: 1.45; }
+
+  .two { display: grid; grid-template-columns: 1fr 1.15fr; gap: 6mm; }
+  .list { margin: 0; padding-left: 13pt; font-size: 9.4pt; }
+  .list li { margin-bottom: 1mm; }
+  .list b { color: #141b33; }
+  .who { font-size: 8.4pt; color: #6a7186; }
+
+  .foot { position: absolute; left: 16mm; right: 16mm; bottom: 7mm; font-size: 7.8pt; color: #7a8094;
+          border-top: 1px solid #e2e5ee; padding-top: 2mm; display: flex; justify-content: space-between; }
+
+  /* 크게 채우기 (v3) */
+  body { display: flex; flex-direction: column; font-size: 12pt; }
+  .top { padding: 14mm 18mm 10mm; }
+  .event { font-size: 11pt; margin-bottom: 5mm; }
+  h1 { font-size: 44pt; }
+  h1 .dot { width: 13pt; height: 13pt; vertical-align: 22pt; }
+  .svc { font-size: 17pt; margin-top: 4mm; }
+  .tag { font-size: 10.5pt; padding: 2pt 10pt; vertical-align: 3pt; }
+  .one { font-size: 12pt; margin-top: 5.5mm; padding-left: 12pt; line-height: 1.6; }
+  .wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8mm 18mm 12mm; }
+  .wrap > section { flex: 1; display: flex; flex-direction: column; margin: 0; }
+  h2 { font-size: 15pt; margin-bottom: 4mm; }
+  h2::before { width: 5pt; height: 15pt; }
+  .members { flex: 1; min-height: 0; grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; gap: 7mm; }
+  .card { align-items: center; gap: 9mm; padding: 5mm 9mm; border-radius: 9pt; }
+  .card img { width: 45mm; height: 57.9mm; border-radius: 6pt; }
+  .role { font-size: 11pt; padding: 2pt 9pt; }
+  .name { font-size: 26pt; margin-top: 4pt; }
+  .aff { font-size: 13pt; margin-bottom: 5mm; }
+  .card ul { font-size: 12.5pt; line-height: 1.6; padding-left: 15pt; }
+  .card li { margin-bottom: 2pt; }
+  .dev { font-size: 11pt; margin-top: 4mm; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <p class="event">2026 서울 야간경제 활성화 해커톤 · <b>본선 진출팀 소개서</b></p>
+    <h1>반딧불이<span class="dot"></span></h1>
+    <p class="svc">서비스 <b>밤소리 예산</b><span class="tag">주제 02 · 공공 상생</span></p>
+    <p class="one">조용한 골목엔 밤을 더 열고, 시끄러워지면 그 시간만 다시 닫는다.<br>
+      밤 옥외영업 규제를 풀어 주되, 소음 센서로 골목 총량을 지키고<br>거래 수익 일부를 주민 기금으로 돌리는 서비스</p>
+  </div>
+
+  <div class="wrap">
+    <section>
+      <h2>팀원 소개 (2명)</h2>
+      <div class="members">
+        <div class="card">
+          <img src="images/류민준.png" alt="류민준 사진">
+          <div>
+            <span class="role">대표 · 개발</span>
+            <div class="name">류민준</div>
+            <div class="aff">평택대학교 정보통신학과</div>
+            <ul>
+              <li>개발 총괄 (프론트엔드 · 백엔드 · 데이터 처리)</li>
+              <li>서울 열린데이터 Open API 수집 · 전처리</li>
+              <li>본선 MVP ① 예산 지도 ② 상인 마켓 ③ 주민 신고·기금</li>
+            </ul>
+            <div class="dev">개발 가능 ☑</div>
+          </div>
+        </div>
+        <div class="card">
+          <img src="images/김현우.png" alt="김현우 사진">
+          <div>
+            <span class="role">팀원 · 기획</span>
+            <div class="name">김현우</div>
+            <div class="aff">한국공학대학교 신소재공학과</div>
+            <ul>
+              <li>서비스 기획 · 제도 설계 (조례 특례안)</li>
+              <li>시연 시나리오 · 발표</li>
+              <li>본선 MVP ④ 3안 비교 계산</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</body>
+</html>

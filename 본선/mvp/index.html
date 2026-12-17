@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e1230">
+<meta name="description" content="골목마다 시간대별 야외 자리 총량을 정하고, 남는 자리는 팔고, 시끄러우면 그 시간만 줄이는 규칙의 체험판 · 팀 반딧불이">
+<title>밤소리 예산 — 골목 밤 야외 자리 총량</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap hd">
+    <button class="brand" data-tab="home" title="처음 화면"><i aria-hidden="true"></i>밤소리 예산</button>
+    <nav class="tabs" role="tablist" aria-label="역할">
+      <button role="tab" data-tab="demo" aria-selected="false">발표</button>
+      <button role="tab" data-tab="gov" aria-selected="false">자치구</button>
+      <button role="tab" data-tab="merchant" aria-selected="true">상인</button>
+      <button role="tab" data-tab="resident" aria-selected="false">주민</button>
+    </nav>
+    <div class="clock">
+      <button class="net" id="net" hidden></button>
+      <span class="when num" id="when"></span>
+      <button class="btn go" id="endNight" title="오늘 밤 영업을 마감합니다. 토요일 밤이면 센서 판정으로 다음 주 자리 총량이 정해집니다.">밤 마감 ▸</button>
+      <button class="btn ghost" id="reset" title="시연 처음 상태로">시연 초기화</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="view"></main>
+
+<footer class="wrap">
+  데이터: S-DoT 환경정보(서울 열린데이터광장) 2026.11.2~29 실측 4주, 시범 주는 실측 흔들림을 되풀이한 시뮬레이션(가정) ·
+  가격: 상권분석서비스 추정매출·점포(서울신용보증재단) 기반 · 팀 반딧불이
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="map_data.js"></script>
+<script src="qr.js"></script>
+<script src="net.js"></script>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

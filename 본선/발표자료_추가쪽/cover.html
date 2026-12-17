@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+h1{font-size:132px;line-height:1;margin:190px 0 0;letter-spacing:-.04em;font-weight:800;display:flex;align-items:center;gap:30px}
+h1 .dot{width:30px;height:30px;border-radius:50%;background:var(--fly);box-shadow:0 0 34px 10px rgba(214,242,95,.4);flex:none}
+.sub{font-size:36px;margin:22px 0 0;color:var(--fly);font-weight:700;letter-spacing:-.02em}
+.lead{font-size:28px;line-height:1.5;margin:40px 0 0;color:var(--ink);font-weight:600;letter-spacing:-.015em;max-width:760px}
+.lead span{color:var(--mute);font-weight:500}
+.night{position:absolute;right:140px;top:330px;width:420px}
+.night .bars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;height:220px;align-items:end}
+.night .bars i{display:block;border-radius:8px 8px 3px 3px;background:var(--fly)}
+.night .bars i.cut{background:linear-gradient(var(--pan2) 0 20%,var(--fly) 20%)}
+.night .bars i.cut{background:var(--fly);opacity:.92}
+.night .bars div{position:relative;height:100%;display:flex;align-items:flex-end}
+.night .bars div i{width:100%}
+.night .bars div em{position:absolute;left:0;right:0;border-top:2px dashed var(--dim);top:0}
+.night .t{display:flex;justify-content:space-between;color:var(--dim);font-size:16px;margin-top:12px}
+.night .k{display:flex;justify-content:space-between;font-size:15px;margin-top:8px;color:var(--mute)}
+.night .k b{color:var(--amb);font-weight:700}
+</style></head><body><div class="pg">
+<h1><i class="dot"></i>밤소리 예산</h1>
+<p class="sub">골목 밤 야외 자리 총량 관리</p>
+<p class="lead">조용한 골목엔 밤을 더 열고,<br>시끄러워지면 그 시간만 다시 닫습니다.<br><span>남는 자리는 팔고, 일부는 주민 기금으로.</span></p>
+<div class="night" aria-hidden="true">
+  <div class="bars">
+    <div><em></em><i style="height:100%"></i></div>
+    <div><em></em><i class="cut" style="height:80%"></i></div>
+    <div><em></em><i class="cut" style="height:80%"></i></div>
+    <div><em></em><i class="cut" style="height:80%"></i></div>
+  </div>
+  <div class="t"><span>밤 9시</span><span>11시</span><span>새벽 1시</span><span>3시</span><span>5시</span></div>
+  <div class="k"><span>을지로12길 · 야외 480㎡</span><b>기준 넘은 시간만 20% 축소</b></div>
+</div>
+<div class="foot"><div>2026 서울 야간경제 활성화 해커톤 · 본선</div><div><b>팀 반딧불이</b> &nbsp; 류민준 (대표·개발) · 김현우 (기획·발표)</div></div>
+</div></body></html>

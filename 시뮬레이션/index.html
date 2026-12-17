@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>밤소리 예산 지도 시연</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE 발표용 시연 도구: 팀원이 장면 버튼만 눌러도 이야기가 이어진다
+   IDEA 구청 야간 관제실 지도: 서울 전체에서 골목으로 내려가 규칙이 도는 것을 본다
+   PICTURE 캔버스 지도(가게 밀도 불빛·센서 점·시범 골목의 가게와 야장 표시·센서 소음 원)
+   COLOUR 밤 남색, 반딧불이 연두(열림·기금), 산호(초과), 하늘색(센서)
+   TYPE IBM Plex Sans KR 700 / 400
+   LAYOUT 위: 제목·장면 1~6 / 가운데: 지도(왼쪽 넓게) + 말할 것·숫자·조작(오른쪽) / 폰: 지도 → 패널 */
+:root{color-scheme:dark;--bg:#0b1023;--pan:#131a33;--pan2:#1a2242;--line:#29335a;--ink:#eef1fa;--mute:#a3acc9;--fly:#d6f25f;--hot:#ff6f5e;--cool:#67cbe0;--warm:#f2c14e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:12px max(2vw,16px);border-bottom:1px solid var(--line)}
+h1{font-size:clamp(20px,2.2vw,26px);margin:0;letter-spacing:-.02em;line-height:1.1}
+h1 small{display:block;font-size:13px;font-weight:400;color:var(--fly);letter-spacing:0;margin-top:3px}
+nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+nav button,.btn{font:inherit;font-size:15px;color:var(--ink);background:var(--pan2);border:1px solid var(--line);border-radius:9px;padding:9px 13px;min-height:44px;cursor:pointer;white-space:nowrap}
+nav button[aria-current=step]{background:var(--fly);color:#141a06;border-color:var(--fly);font-weight:700}
+nav .arr{width:48px;font-size:17px}
+.btn:hover,nav button:hover{border-color:var(--mute)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cool);outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.go{background:var(--fly);color:#141a06;border-color:var(--fly);font-weight:700}
+.btn.on{background:var(--hot);border-color:var(--hot);color:#2a0905;font-weight:700}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(330px,1fr);min-height:0}
+.map{position:relative;min-height:440px;background:radial-gradient(120% 90% at 50% 40%,#111a3a,#0b1023 70%)}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tag{position:absolute;left:14px;bottom:12px;font-size:13px;color:var(--mute);background:#0b1023cc;border-radius:8px;padding:6px 10px;max-width:calc(100% - 28px)}
+.tag i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 5px 0 10px;vertical-align:-1px}
+.tag i:first-child{margin-left:0}
+aside{border-left:1px solid var(--line);padding:18px 20px 22px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.no{color:var(--mute);font-size:14px}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.12;letter-spacing:-.02em;margin:2px 0 0;text-wrap:balance}
+.say{background:var(--pan);border-left:4px solid var(--fly);border-radius:0 10px 10px 0;padding:12px 14px;font-size:16px}
+.say b{color:var(--fly);font-weight:500}
+.say .lab{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px}
+.num{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.num strong{display:block;font-size:clamp(21px,2.2vw,26px);line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.num span{font-size:13px;color:var(--mute)}
+.num .fly{color:var(--fly)}.num .hot{color:var(--hot)}.num .cool{color:var(--cool)}
+.ctl{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row .lbl{font-size:14px;color:var(--mute);min-width:4.5em}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{font:inherit;font-size:14px;color:var(--ink);background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--cool);color:#06232a;border-color:var(--cool);font-weight:700}
+input[type=range]{width:100%;accent-color:var(--fly);height:30px}
+.wk{font-weight:700;min-width:7.5em;text-align:center;white-space:nowrap}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:14px}
+.bar{position:relative;height:12px;background:var(--pan2);border-radius:6px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--cool)}
+.bar i.h{background:var(--hot)}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--hot);opacity:.9}
+.bars em{font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
+.bars em b{color:var(--ink);font-weight:500}
+.split{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.split div{background:var(--pan2);border-radius:8px;padding:7px 8px;font-size:12.5px;color:var(--mute)}
+.split b{display:block;color:var(--ink);font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.split .f b{color:var(--fly)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;color:var(--mute)}
+th{font-weight:500;color:var(--mute)}
+.us{color:var(--fly);font-weight:700}
+.foot{font-size:13px;color:var(--mute);margin-top:auto}
+.big{font-size:clamp(22px,2.4vw,28px);font-weight:700;line-height:1.3;color:var(--fly);text-wrap:balance}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.map{min-height:min(62vh,520px)}aside{border-left:0;border-top:1px solid var(--line);overflow:visible}body{display:block}}
+@media(max-width:600px){nav{gap:4px}nav button{padding:8px 0;min-width:38px}nav .arr{width:40px}nav .nm{display:none}.split{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>밤소리 예산 지도 시연<small>조용한 골목엔 밤을 더 열고, 시끄러워지면 그 시간만 다시 닫는다.</small></h1>
+  <nav id="nav" aria-label="장면"></nav>
+</header>
+<main>
+  <div class="map"><canvas id="cv" role="img" aria-label="서울 소음 센서와 시범 골목 지도"></canvas><div class="tag" id="tag"></div></div>
+  <aside id="side"></aside>
+</main>
+<script src="map_data.js"></script>
+<script>
+{
+const M=window.MAPDATA;
+const $=id=>document.getElementById(id);
+if(!M){$('side').textContent='지도 데이터(map_data.js)를 불러오지 못했다.';}
+/* ---------- 규칙 엔진 (기획안 4-3, 이전 시뮬레이션과 같음) ---------- */
+const INC={euljiro:{'21-23':[3.0,1.3,1.67,2.7],'23-01':[4.42,2.45,3.17,3.15],'01-03':[11.65,8.95,9.42,7.7],'03-05':[4.25,4.35,5.92,0.75]},
+  sindang:{'21-23':[-1.25,-0.55,0.08,-0.55],'23-01':[-0.31,-0.8,-0.17,-0.5],'01-03':[-0.05,-0.25,0.67,-0.2],'03-05':[0.45,0.2,0.17,-0.85]}};
+const PROF={euljiro:{we:[63.4,63.4,63.9,63.2,61.9,58.0,51.6,46.1],wd:[60.8,61.5,61.3,59.0,53.5,47.4,45.5,44.8]},
+  sindang:{we:[45.6,44.8,44.1,42.5,41.9,40.9,40.4,40.1],wd:[46.3,45.2,44.5,43.0,41.9,40.8,40.4,40.2]}};
+const HRS=[21,22,23,0,1,2,3,4];
+const SL=[{k:'21-23',lab:'21–23시',lim:3},{k:'23-01',lab:'23–01시',lim:3},{k:'01-03',lab:'01–03시',lim:2},{k:'03-05',lab:'03–05시',lim:2}];
+const slotOfHour=h=>h===21||h===22?'21-23':h===23||h===0?'23-01':h<3?'01-03':'03-05';
+const Z={euljiro:{name:'을지로12길',type:'연장형',price:250,newSlot:'21-23',newSP:480,newDb:.6,base:['21-23','23-01','01-03','03-05']},
+  sindang:{name:'신당5동',type:'확대형',price:340,newSlot:'23-01',newSP:960,newDb:2,base:['21-23']}};
+const SHARE={'21-23':125.8*2/3,'23-01':125.8/3+16.5/6,'01-03':16.5*2/6,'03-05':16.5*2/6},NIGHT=142.3;
+const MULT=[1,.8,.64],N=12,PRE=4,SALES_WK=68000000/52;
+const med=a=>{const b=[...a].sort((x,y)=>x-y),n=b.length;return n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2};
+function sim(zk,policy,loud){
+  const z=Z[zk],R=INC[zk],out=[],lvl={},m0={},dev={},newE={};
+  for(const s of SL){const r=R[s.k];m0[s.k]=med(r);dev[s.k]=r.map(v=>v-m0[s.k]);lvl[s.k]=0;
+    newE[s.k]=s.k===z.newSlot?10**((m0[s.k]+z.newDb+(loud?2:0))/10)-10**(m0[s.k]/10):0;}
+  for(let t=0;t<N;t++){
+    const w={inc:{},lvl:{},on:{},res:0,sales:0,impact:0};
+    for(const s of SL){const k=s.k;
+      if(t<PRE){w.inc[k]=R[k][t];w.lvl[k]=0;w.on[k]=false;continue;}
+      if(policy==='bam'){const last=out.slice(t-4,t).map(x=>x.inc[k]),m=med(last),l2=last.slice(2);
+        if(m>s.lim)lvl[k]=Math.min(lvl[k]+1,2);else if(lvl[k]>0&&l2.every(v=>v<=s.lim))lvl[k]--;}
+      const L=lvl[k],mult=MULT[L],isN=k===z.newSlot,use=isN&&(policy==='free'||L===0)?1:0;
+      const b=m0[k]+.8*dev[k][(t-PRE)%4],extra=10**(b/10)-1,od=Math.max(extra,0);
+      w.inc[k]=10*Math.log10(Math.max(1+(extra-od)+od*mult+newE[k]*use,.05));w.lvl[k]=L;w.on[k]=use>0;
+      w.impact+=SHARE[k]*(1-mult)/NIGHT;
+      if(policy==='bam'){if(z.base.includes(k)){const v=96*mult*z.price;w.res+=v*.15+(L>0?v*.15:0);}
+        if(use){w.res+=z.newSP*z.price*.6;}}
+      if(use&&zk==='sindang')w.sales+=SALES_WK;}
+    out.push(w);}
+  return out;
+}
+/* ---------- 상태 ---------- */
+const st={scene:0,hour:4,t:4,slot:'01-03',loud:false,buys:[],playing:null};
+const won=v=>Math.round(v).toLocaleString('ko-KR')+'원';
+const man=v=>Math.round(v/1e4).toLocaleString('ko-KR')+'만 원';
+const sg=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1);
+const wlab=t=>t<PRE?`11월 ${t+1}주 실측`:`시범 ${t-PRE+1}주`;
+const cum=(a,f,to)=>{let v=0;for(let t=PRE;t<=to;t++)v+=f(a[t]);return v;};
+/* ---------- 지도 ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');
+let W=0,H=0,cam=null,camFrom=null,camTo=null,camT0=0;
+const sx=M?M.sensors.map(s=>s[0]):[0],sy=M?M.sensors.map(s=>s[1]):[0];
+const SEOUL={x:(Math.min(...sx)+Math.max(...sx))/2,y:(Math.min(...sy)+Math.max(...sy))/2,w:Math.max(...sx)-Math.min(...sx)+1500,h:Math.max(...sy)-Math.min(...sy)+1500};
+const viewOf=sc=>{const p=SCENES[sc].view;if(p==='seoul')return SEOUL;const c=M.pilot[p];return{x:c.x,y:c.y,w:780,h:780};};
+const fit=v=>({x:v.x,y:v.y,k:Math.min(W/v.w,H/v.h)});
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function setCam(v,anim){const to=fit(v);if(!cam||!anim||reduce){cam=to;camTo=null;draw();return;}
+  camFrom={...cam,lk:Math.log(cam.k)};camTo={...to,lk:Math.log(to.k)};camT0=performance.now();requestAnimationFrame(step);}
+function step(now){if(!camTo)return;const u=Math.min(1,(now-camT0)/900),e=u<.5?2*u*u:1-(-2*u+2)**2/2;
+  cam={x:camFrom.x+(camTo.x-camFrom.x)*e,y:camFrom.y+(camTo.y-camFrom.y)*e,k:Math.exp(camFrom.lk+(camTo.lk-camFrom.lk)*e)};
+  draw();if(u<1)requestAnimationFrame(step);else camTo=null;}
+const P=(x,y)=>[W/2+(x-cam.x)*cam.k,H/2-(y-cam.y)*cam.k];
+function resize(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);
+  camTo=null;cam=fit(viewOf(st.scene));draw();}
+const ro=new ResizeObserver(resize);ro.observe(cv);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function colOf(m){return m>2?css('--hot'):m>1?css('--warm'):m>0?css('--cool'):'#6d7aa6';}
+function local(){return cam.k>.25;}
+const SEATS={};
+function seatShops(zk,n){const key=zk+n;if(SEATS[key])return SEATS[key];const a=M.pilot[zk].shops.filter(s=>s[0]**2+s[1]**2<=145**2);
+  return SEATS[key]=Array.from({length:n},(_,i)=>a[Math.floor((i+.5)*a.length/n)]);}
+/* 현재 장면에서 골목 센서의 증가분·야장 수 */
+function streetState(){
+  const sc=SCENES[st.scene];if(sc.view==='seoul')return null;
+  const zk=sc.view,z=Z[zk];
+  if(sc.id==='night'){const i=HRS.indexOf(HRS[st.hour]),p=PROF[zk];const inc=p.we[i]-p.wd[i];const s=SL.find(x=>x.k===slotOfHour(HRS[st.hour]));
+    const n=zk==='euljiro'||s.k==='21-23'?20:0;return{zk,inc,lim:s.lim,seats:Array(n).fill('b')};}
+  const B=sim(zk,'bam',zk==='sindang'&&st.loud),w=B[st.t],k=zk==='sindang'?'23-01':st.slot,s=SL.find(x=>x.k===k);
+  const seats=[];if(z.base.includes(k)){const a=st.t<PRE?20:Math.round(20*MULT[w.lvl[k]]);for(let i=0;i<20;i++)seats.push(i<a?'b':'x');}
+  if(k===z.newSlot&&st.t>=PRE)for(let i=0;i<(zk==='sindang'?20:10);i++)seats.push(w.on[k]?'n':'x');
+  return{zk,inc:w.inc[k],lim:s.lim,seats};
+}
+function draw(){
+  if(!M||!cam)return;ctx.clearRect(0,0,W,H);
+  const G=M.G,loc=local(),sc=SCENES[st.scene];
+  // 가게 밀도 불빛
+  for(const [gx,gy,c] of M.grid){const [x,y]=P(gx*G,(gy+1)*G),s=G*cam.k;if(x<-s||y<-s||x>W||y>H)continue;
+    ctx.fillStyle=`rgba(214,242,95,${Math.min(.5,.05+Math.log10(c+1)*.14)*(loc?.35:1)})`;ctx.fillRect(x,y,Math.max(1,s-.4),Math.max(1,s-.4));}
+  if(!loc){
+    ctx.font='12px "IBM Plex Sans KR",sans-serif';ctx.textAlign='center';
+    for(const [g,[x,y]] of Object.entries(M.gu)){const [px,py]=P(x,y);ctx.fillStyle='rgba(163,172,201,.55)';ctx.fillText(g,px,py-10);}
+    const hiQ=sc.id==='quiet',hiH=sc.id==='seoul'||sc.id==='end';
+    for(const s of M.sensors){const [px,py]=P(s[0],s[1]);
+      if(hiQ){ctx.fillStyle=s[4]?css('--fly'):'rgba(109,122,166,.45)';const r=s[4]?4.5:2;ctx.beginPath();ctx.arc(px,py,r,0,7);ctx.fill();continue;}
+      ctx.fillStyle=s[3]&&hiH?css('--hot'):colOf(s[2]);ctx.globalAlpha=s[3]?1:.75;ctx.beginPath();ctx.arc(px,py,s[3]?5.5:2.3,0,7);ctx.fill();ctx.globalAlpha=1;
+      if(s[3]&&hiH){ctx.strokeStyle=css('--hot');ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(px,py,11,0,7);ctx.stroke();}}
+    for(const [k,lab] of [['euljiro','을지로12길'],['sindang','신당5동']]){const c=M.pilot[k],[px,py]=P(c.x,c.y);
+      ctx.strokeStyle=css('--ink');ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py,8,0,7);ctx.stroke();
+      ctx.font='600 13px "IBM Plex Sans KR",sans-serif';ctx.textAlign=k==='euljiro'?'right':'left';ctx.fillStyle=css('--ink');
+      ctx.strokeStyle=css('--bg');ctx.lineWidth=4;const tx=px+(k==='euljiro'?-12:12);ctx.strokeText(lab,tx,py-10);ctx.fillText(lab,tx,py-10);}
+    return;}
+  // 골목 보기
+  const zk=sc.view,c=M.pilot[zk],S=streetState();
+  const [cx,cy]=P(c.x,c.y);
+  ctx.strokeStyle='rgba(163,172,201,.5)';ctx.setLineDash([5,5]);ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(cx,cy,150*cam.k,0,7);ctx.stroke();ctx.setLineDash([]);
+  ctx.font='12px "IBM Plex Sans KR",sans-serif';ctx.fillStyle=css('--mute');ctx.textAlign='left';ctx.fillText('반경 150m',cx+150*cam.k*.72,cy-150*cam.k*.72);
+  const over=S&&S.inc>S.lim;
+  if(S){const r=Math.max(10,14+S.inc*3.2)*Math.min(1.5,Math.max(.8,cam.k*1.3)),col=over?'255,111,94':'103,203,224';
+    const g=ctx.createRadialGradient(cx,cy,2,cx,cy,r*2.4);g.addColorStop(0,`rgba(${col},.42)`);g.addColorStop(1,`rgba(${col},0)`);
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,r*2.4,0,7);ctx.fill();}
+  M.pilot[zk].shops.forEach(s=>{const [px,py]=P(c.x+s[0],c.y+s[1]);
+    ctx.fillStyle=s[2]?'rgba(255,111,94,.9)':'rgba(238,241,250,.5)';ctx.beginPath();ctx.arc(px,py,s[2]?3.6:2.4,0,7);ctx.fill();});
+  if(S){seatShops(zk,S.seats.length).forEach((s,i)=>{const [px,py]=P(c.x+s[0],c.y+s[1]),q=S.seats[i];
+      ctx.lineWidth=1.5;ctx.strokeStyle=css('--bg');
+      if(q==='x'){ctx.strokeStyle='rgba(238,241,250,.75)';ctx.setLineDash([2,2]);ctx.strokeRect(px+3,py-5,10,10);ctx.setLineDash([]);return;}
+      ctx.fillStyle=q==='b'?css('--cool'):css('--fly');ctx.fillRect(px+3,py-5,10,10);ctx.strokeRect(px+3,py-5,10,10);});
+    ctx.fillStyle=css('--ink');ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.fill();ctx.strokeStyle=css('--bg');ctx.lineWidth=2;ctx.stroke();
+    ctx.font='700 15px "IBM Plex Sans KR",sans-serif';ctx.textAlign='left';ctx.strokeStyle=css('--bg');ctx.lineWidth=5;
+    const txt=`센서 ${sg(S.inc)}dB (허용 +${S.lim})`,ty=cy-Math.max(60,150*cam.k*.55);ctx.strokeText(txt,cx+14,ty);ctx.fillStyle=over?css('--hot'):css('--cool');ctx.fillText(txt,cx+14,ty);
+    ctx.strokeStyle='rgba(238,241,250,.5)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx+3,cy-6);ctx.lineTo(cx+12,ty+4);ctx.stroke();}
+  // 축척
+  const L=100*cam.k;ctx.strokeStyle=css('--mute');ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(W-20-L,H-22);ctx.lineTo(W-20,H-22);ctx.stroke();
+  ctx.font='12px "IBM Plex Sans KR",sans-serif';ctx.fillStyle=css('--mute');ctx.textAlign='right';ctx.fillText('100m',W-20,H-28);
+}
+/* ---------- 장면 ---------- */
+const T=t=>`<div class="row"><button class="btn" data-a="prevw" ${st.t===0?'disabled':''} aria-label="이전 주">◀</button><span class="wk">${wlab(st.t)}</span><button class="btn" data-a="nextw" ${st.t===N-1?'disabled':''} aria-label="다음 주">▶</button><button class="btn go" data-a="playw">${st.playing?'멈춤':'주차 재생'}</button></div>`;
+const SCENES=[
+ {id:'seoul',nm:'서울 전체',view:'seoul',title:'시끄러운 곳은 일부 골목뿐이다',
+  say:()=>`서울 S-DoT 센서 850개의 11월 4주치를 봤습니다. 주말 새벽 소음이 반복해서 오른 곳은 <b>13곳, 1.5%</b>뿐이고 주변 200~600m 센서는 1dB 이하입니다. 그런데 규제는 주거지역 전체에 <b>23시 일괄 금지</b>로 걸려 있습니다.`,
+  nums:()=>[['850개','4주 온전한 센서','cool'],['13곳','반복 상승(중앙값 > +2dB)','hot'],['5곳','위치 확인 12곳 중 주점 10곳+ 밀집','']],
+  tag:`<i style="background:var(--hot)"></i>반복 상승 13곳<i style="background:var(--warm)"></i>+1~2dB<i style="background:var(--cool)"></i>0~1dB<i style="background:#6d7aa6"></i>오르지 않음 · 연두 불빛 = 음식점 밀도`},
+ {id:'quiet',nm:'막힌 수요',view:'seoul',title:'조용한데 막힌 동이 63곳이다',
+  say:()=>`음식점 20·주점 3곳 이상인데 4주 내내 +1dB 이하인 조용한 동이 <b>63곳</b>입니다. 이 동들도 자정 이후 음식점 매출이 <b>분기 556억 원</b>이고 주말 23시 이후엔 평일보다 약 3만 명이 더 머뭅니다. <b>수요는 있는데 시간이 막혀 있습니다.</b>`,
+  nums:()=>[['63동','확대형 후보(연남·성수 등)','fly'],['556억 원','자정 이후 음식점 매출/분기','fly'],['연 18억','골목 1곳씩 열 때 추가 매출(가정)','']],
+  tag:`<i style="background:var(--fly)"></i>조용한 동 후보 센서 65개<i style="background:#6d7aa6"></i>그 밖의 센서`},
+ {id:'night',nm:'을지로의 밤',view:'euljiro',title:'을지로12길은 새벽 1시에 9dB 오른다',
+  say:()=>`을지로12길 센서입니다. 반경 150m에 음식점 247곳, 주점 22곳(빨간 점)이 있습니다. 금·토 <b>01–03시는 평일보다 +9.2dB</b>로 허용치 +2dB를 크게 넘고, 21–23시는 +2.2dB로 허용치 안입니다. 시간을 움직여 보세요.`,
+  nums:()=>{const p=PROF.euljiro,i=st.hour;return[[`${p.we[i].toFixed(1)}dB`,'금·토 밤','hot'],[`${p.wd[i].toFixed(1)}dB`,'일~목 밤','cool'],[`${sg(p.we[i]-p.wd[i])}dB`,'주말 증가분','']];},
+  ctl:()=>`<label for="hr" class="no">시각: <b style="color:var(--ink)">${String(HRS[st.hour]).padStart(2,'0')}시</b> (11월 4주 평균)</label><input type="range" id="hr" min="0" max="7" step="1" value="${st.hour}"><div class="row"><button class="btn go" data-a="playh">${st.playing?'멈춤':'21시 → 05시 재생'}</button></div>`,
+  tag:`<i style="background:rgba(238,241,250,.7)"></i>음식점<i style="background:var(--hot)"></i>주점<i style="background:var(--cool);border-radius:2px"></i>지금 야장(시범 가게 20곳)`},
+ {id:'rule',nm:'넘는 시간만 줄인다',view:'euljiro',title:'넘는 시간만 ×0.8, 나머지는 그대로',
+  say:()=>`공지 전 4주 실측으로 시작합니다. 4주 중앙값이 허용치를 넘은 <b>23–01·01–03·03–05시만</b> 다음 주 예산 ×0.8, 최대 두 단계입니다. 영향받는 밤 옥외 매출은 <b>첫 주 7.8%, 최대 14.1%</b>, 23시 일괄 금지라면 41%입니다. 01–05시는 두 단계로도 허용치 밑으로 안 내려가 관리기금으로 마감 분산을 합니다.`,
+  nums:()=>{const B=sim('euljiro','bam'),w=B[st.t];return[[st.t<PRE?'—':(w.impact*100).toFixed(1)+'%','이번 주 영향 매출','hot'],[won(st.t<PRE?0:cum(B,x=>x.res,st.t)+st.buys.filter(b=>b.z==='euljiro'&&b.t<=st.t).reduce((a,b)=>a+b.res,0)),'누적 주민 기금','fly']];},
+  ctl:()=>T()+`<div class="row"><span class="lbl">시간대</span><div class="seg">${SL.map(s=>`<button data-a="slot" data-k="${s.k}" aria-pressed="${st.slot===s.k}">${s.lab}</button>`).join('')}</div></div>`+slotBars('euljiro')+trade('euljiro'),
+  tag:`<i style="background:var(--cool);border-radius:2px"></i>기존 야장<i style="background:var(--fly);border-radius:2px"></i>새 야장(21–23시만)<i style="background:transparent;border:1px solid var(--mute);border-radius:2px"></i>줄어든 몫`},
+ {id:'open',nm:'신당5동 열기',view:'sindang',title:'조용한 골목엔 밤을 더 연다',
+  say:()=>`신당5동은 제2종일반주거, 지금은 <b>23시 이후 옥외영업 금지</b>입니다. 센서는 4주 내내 조용했습니다. 가게 20곳이 <b>23–01시를 신규 예산으로</b> 열고, 판매액의 60%는 주민 기금으로 갑니다. 아래 버튼으로 새 야장이 예상보다 시끄러운 상황을 넣으면, 넘은 다음 주 <b>그 시간만 다시 닫힙니다.</b>`,
+  nums:()=>{const B=sim('sindang','bam',st.loud);return[[st.t<PRE?'—':man(cum(B,x=>x.sales,st.t)),'누적 가게 추가 매출','fly'],[won(st.t<PRE?0:cum(B,x=>x.res,st.t)+st.buys.filter(b=>b.z==='sindang'&&b.t<=st.t).reduce((a,b)=>a+b.res,0)),'누적 주민 기금','fly'],[st.t<PRE?'금지':B[st.t].on['23-01']?'열림':'다시 닫힘','23–01시',st.t>=PRE&&!B[st.t].on['23-01']?'hot':'']];},
+  ctl:()=>T()+`<div class="row"><button class="btn ${st.loud?'on':''}" data-a="loud" aria-pressed="${st.loud}">${st.loud?'새 야장 시끄러움: 켜짐':'새 야장이 예상보다 시끄러움 (+2dB)'}</button></div>`+slotBars('sindang',['21-23','23-01'])+trade('sindang'),
+  tag:`<i style="background:var(--fly);border-radius:2px"></i>23–01시 새로 연 야장<i style="background:transparent;border:1px solid var(--mute);border-radius:2px"></i>닫힌 자리<i style="background:var(--hot)"></i>주점`},
+ {id:'end',nm:'3안 비교',view:'seoul',title:'측정으로 열고, 측정으로 닫는다',
+  say:()=>`일괄 금지는 조용한 골목까지 막고, 조건 없는 완화는 넘어도 되돌릴 수 없습니다. 밤소리 예산은 <b>측정으로 열고 측정으로 닫으며</b>, 거래 수익 일부를 주민에게 돌립니다. 다음 단계는 신당5동·을지로 8주 시범, 그 뒤 달빛야장 25곳과 98개 동입니다.`,
+  nums:()=>[],
+  ctl:()=>compare(),
+  tag:`<i style="background:var(--hot)"></i>반복 상승 13곳 · 흰 원 = 시범 골목 2곳`}
+];
+function slotBars(zk,keys){
+  const B=sim(zk,'bam',zk==='sindang'&&st.loud),w=B[st.t],z=Z[zk];
+  const ks=keys||SL.map(s=>s.k),mx=12;
+  return `<div class="bars">`+ks.map(k=>{const s=SL.find(x=>x.k===k),v=w.inc[k],L=w.lvl[k],hb=z.base.includes(k),isN=k===z.newSlot;
+    const st2=st.t<PRE?'지금 그대로':hb?(L?`×${MULT[L]}`:'×1')+(isN?(w.on[k]?' · 새 예산':' · 새 예산 중지'):''):(w.on[k]?'열림':'닫힘');
+    return `<span>${s.lab}</span><div class="bar"><i class="${v>s.lim?'h':''}" style="width:${Math.max(2,Math.min(100,(v+1)/(mx+1)*100))}%"></i><u style="left:${(s.lim+1)/(mx+1)*100}%"></u></div><em><b>${sg(v)}dB</b> · ${st2}</em>`;}).join('')+`</div><div class="no">막대 = 이번 주 주말 증가분, 빨간 선 = 허용치. 시범 주는 실측 4주의 흔들림을 되풀이한 시뮬레이션이다.</div>`;
+}
+function trade(zk){
+  if(st.t<PRE)return `<div class="no">시범 1주부터 거래할 수 있다.</div>`;
+  const z=Z[zk],B=sim(zk,'bam',zk==='sindang'&&st.loud),w=B[st.t];let d;
+  if(zk==='sindang'){if(!w.on['23-01'])return `<div class="no">23–01시가 허용치를 넘어 이번 주는 신규 예산을 팔지 않는다.</div>`;
+    const v=24*z.price;d={v,res:v*.6,p:[['주민 기금',v*.6,1],['관리기금',v*.3],['플랫폼',v*.1]],txt:`상인 C가 신규 예산 24 SP로 23–01시 옥외 12㎡를 연다`};}
+  else{const L=w.lvl['21-23'],p=z.price*(L?1.3:1),v=24*p,b=24*z.price,sur=v-b;
+    d={v,res:b*.15+sur/2,p:[['상인 A',b*.7],['주민 기금',b*.15+sur/2,1],['관리기금',b*.1+sur/2],['플랫폼',b*.05]],txt:`상인 B가 21시에 접은 상인 A의 21–23시 24 SP를 산다`};}
+  st._deal={z:zk,t:st.t,...d};
+  const last=st.buys.filter(b=>b.z===zk&&b.t===st.t).pop();
+  return `<div class="no">${d.txt}.</div><button class="btn go" data-a="buy">24 SP 사기 · ${won(d.v)}</button>`+
+    (last?`<div class="split">${last.p.map(x=>`<div class="${x[2]?'f':''}">${x[0]}<b>${won(x[1])}</b></div>`).join('')}</div>`:'');
+}
+function compare(){
+  const r=[];
+  const Be=sim('euljiro','bam'),Fe=sim('euljiro','free'),Bs=sim('sindang','bam',true),Fs=sim('sindang','free',true);
+  const ov=a=>{let n=0;for(let t=PRE;t<N;t++)n+=SL.filter(s=>a[t].inc[s.k]>s.lim).length;return n;};
+  const avg=a=>{let v=0;for(let t=PRE;t<N;t++)v+=a[t].impact;return v/(N-PRE);};
+  return `<div class="no">시범 8주 시뮬레이션 기준. 신당5동은 새 야장이 예상보다 시끄러운 경우.</div><div class="scroll"><table>
+  <thead><tr><th></th><th>23시 일괄 금지</th><th>조건 없는 완화</th><th class="us">밤소리 예산</th></tr></thead><tbody>
+  <tr><td>을지로 영향 매출</td><td>41%</td><td>0%</td><td class="us">${(avg(Be)*100).toFixed(1)}%</td></tr>
+  <tr><td>을지로 허용치 넘은 시간대·주</td><td>23–05시 막음</td><td>${ov(Fe)}번</td><td class="us">${ov(Be)}번</td></tr>
+  <tr><td>신당5동 추가 매출</td><td>0원</td><td>${man(cum(Fs,x=>x.sales,N-1))}</td><td class="us">${man(cum(Bs,x=>x.sales,N-1))}</td></tr>
+  <tr><td>신당5동 허용치 넘은 시간대·주</td><td>0번</td><td>${ov(Fs)}번</td><td class="us">${ov(Bs)}번</td></tr>
+  <tr><td>넘었을 때</td><td>—</td><td>그대로</td><td class="us">그 시간만 줄이거나 닫음</td></tr>
+  <tr><td>주민 기금 (두 골목)</td><td>0원</td><td>0원</td><td class="us">${won(cum(Be,x=>x.res,N-1)+cum(Bs,x=>x.res,N-1))}</td></tr></tbody></table></div>
+  <div class="big">조용한 골목엔 밤을 더 열고, 시끄러워지면 그 시간만 다시 닫는다.</div>`;
+}
+/* ---------- 그리기 ---------- */
+function renderNav(){
+  $('nav').innerHTML=`<button class="arr" data-a="prev" aria-label="이전 장면" ${st.scene===0?'disabled':''}>◀</button>`+
+    SCENES.map((s,i)=>`<button data-a="go" data-i="${i}" ${i===st.scene?'aria-current="step"':''}>${i+1}<span class="nm"> ${s.nm}</span></button>`).join('')+
+    `<button class="arr" data-a="next" aria-label="다음 장면" ${st.scene===SCENES.length-1?'disabled':''}>▶</button>`;
+}
+function renderSide(){
+  const s=SCENES[st.scene],nums=s.nums();
+  $('side').innerHTML=`<div class="no">장면 ${st.scene+1} / ${SCENES.length} · ${s.nm}</div><h2>${s.title}</h2>
+   <div class="say"><span class="lab">말할 것</span>${s.say()}</div>
+   ${nums.length?`<div class="nums">${nums.map(n=>`<div class="num"><strong class="${n[2]}">${n[0]}</strong><span>${n[1]}</span></div>`).join('')}</div>`:''}
+   ${s.ctl?`<div class="ctl">${s.ctl()}</div>`:''}
+   <div class="foot">데이터: 서울 열린데이터광장 S-DoT(2026.11.2~29)·일반음식점 인허가·상권분석 추정매출. 시범 주는 시뮬레이션(가정). 반딧불이 「밤소리 예산」 예선 기획안 시연용.</div>`;
+  $('tag').innerHTML=s.tag;
+}
+function render(anim){renderNav();renderSide();if(anim)setCam(viewOf(st.scene),true);else draw();}
+function stop(){clearInterval(st.playing);st.playing=null;}
+function go(i){stop();st.scene=Math.max(0,Math.min(SCENES.length-1,i));
+  const id=SCENES[st.scene].id;if(id==='rule'){st.t=4;st.slot='01-03';}if(id==='open'){st.t=4;}if(id==='night')st.hour=4;
+  render(true);}
+document.body.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
+  if(a==='go')go(+b.dataset.i);else if(a==='next')go(st.scene+1);else if(a==='prev')go(st.scene-1);
+  else if(a==='nextw'){stop();st.t=Math.min(N-1,st.t+1);render();}
+  else if(a==='prevw'){stop();st.t=Math.max(0,st.t-1);render();}
+  else if(a==='playw'){if(st.playing){stop();render();return;}if(st.t>=N-1)st.t=0;st.playing=setInterval(()=>{if(st.t>=N-1){stop();render();return;}st.t++;render();},1200);render();}
+  else if(a==='playh'){if(st.playing){stop();render();return;}st.hour=0;st.playing=setInterval(()=>{if(st.hour>=7){stop();render();return;}st.hour++;render();},900);render();}
+  else if(a==='slot'){st.slot=b.dataset.k;render();}
+  else if(a==='loud'){st.loud=!st.loud;render();}
+  else if(a==='buy'&&st._deal){st.buys.push(st._deal);render();}
+});
+$('side').addEventListener('input',e=>{if(e.target.id==='hr'){stop();st.hour=+e.target.value;renderSide();draw();const h=$('hr');if(h)h.focus();}});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(st.scene+1);if(e.key==='ArrowLeft')go(st.scene-1);});
+if(M){render(false);}
+}
+</script>
+</body>
+</html>

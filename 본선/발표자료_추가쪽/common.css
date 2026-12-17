@@ -1,0 +1,8 @@
+:root{--bg:#0e1230;--pan:#171c42;--pan2:#20265a;--line:#2c3470;--ink:#f3f1ea;--mute:#a6abcb;--dim:#6f75a0;--fly:#d9f25b;--hot:#ff5f45;--amb:#ffb43d}
+*{box-sizing:border-box}
+html,body{margin:0;width:1600px;height:900px;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;-webkit-font-smoothing:antialiased}
+.pg{position:relative;width:1600px;height:900px;padding:110px 140px}
+.brand{display:flex;align-items:center;gap:14px;font-weight:800;font-size:26px;letter-spacing:-.01em}
+.brand i{width:13px;height:13px;border-radius:50%;background:var(--fly);box-shadow:0 0 16px 5px rgba(214,242,95,.45)}
+.foot{position:absolute;left:140px;right:140px;bottom:90px;display:flex;justify-content:space-between;align-items:flex-end;color:var(--mute);font-size:19px}
+.foot b{color:var(--ink);font-weight:700}
