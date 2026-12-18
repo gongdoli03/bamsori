@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102254">
+<title>현장 시연 · 밤소리 예산</title>
+<link rel="icon" href="../mark.svg">
+<link rel="apple-touch-icon" href="../app-192.png">
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body class="mode-phones" data-live>
+<header>
+  <div class="wrap hd">
+    <a class="brand" href="../index.html" aria-label="밤소리 예산 홈"><img src="../mark.svg" width="36" alt="">밤소리 예산</a><span class="section-name">현장 시연</span>
+    <nav class="tabs" aria-label="화면 전환">
+      <a data-tab="merchant" href="#merchant">사장님</a>
+      <a data-tab="resident" href="#resident">주민</a>
+      <a data-tab="gov" href="#gov">자치구</a>
+      <a href="../presentation/index.html">발표</a>
+    </nav>
+    <div class="clock">
+      <button class="net" id="net" hidden></button>
+      <span class="when num" id="when"></span>
+      <button class="btn go" data-icon="moon" id="endNight" title="오늘 밤 영업을 마감합니다. 토요일 밤이면 센서 판정으로 다음 주 자리 총량이 정해집니다.">밤 마감</button>
+      <button class="btn ghost" data-icon="reset" id="reset" title="시연 처음 상태로">시연 초기화</button>
+    </div>
+  </div>
+</header>
+<main class="wrap" id="view"></main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="../ui.js"></script>
+<script src="../data.js"></script>
+<script src="../engine.js"></script>
+<script src="../qr.js"></script>
+<script src="../net.js"></script>
+<script src="live.js"></script>
+<script src="../app.js"></script>
+</body>
+</html>

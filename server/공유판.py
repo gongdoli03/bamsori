@@ -27,6 +27,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, 'mvp') if os.path.isdir(os.path.join(HERE, 'mvp')) else os.path.dirname(HERE)  # 저장소에선 server/ 위가 웹 폴더
 STORE = os.path.join(HERE, '공유판_원장.json')
 FILES = {  # 내보내는 파일은 이것뿐
+    'seoul.png': 'image/png', 'mark.svg': 'image/svg+xml',
+    'app-192.png': 'image/png', 'app-512.png': 'image/png',
+    'ui.js': 'text/javascript; charset=utf-8', 'common.css': 'text/css; charset=utf-8',
+    'sw.js': 'text/javascript; charset=utf-8', 'app.webmanifest': 'application/manifest+json; charset=utf-8',
+    'presentation/index.html': 'text/html; charset=utf-8', 'presentation/present.js': 'text/javascript; charset=utf-8',
+    'demo/index.html': 'text/html; charset=utf-8', 'demo/live.js': 'text/javascript; charset=utf-8',
     'index.html': 'text/html; charset=utf-8', 'style.css': 'text/css; charset=utf-8',
     'config.js': 'text/javascript; charset=utf-8', 'data.js': 'text/javascript; charset=utf-8',
     'engine.js': 'text/javascript; charset=utf-8', 'map_data.js': 'text/javascript; charset=utf-8',
@@ -38,8 +44,8 @@ FILES = {  # 내보내는 파일은 이것뿐
     'store.js': 'text/javascript; charset=utf-8', 'easy.js': 'text/javascript; charset=utf-8',
     'easy.css': 'text/css; charset=utf-8',
 }
-TYPES = {'REGISTER', 'LIST', 'LIST_NEW', 'BUY', 'REPORT', 'VOTE', 'END_NIGHT', 'CLOSE_WEEK'}
-HOST_ONLY = {'END_NIGHT', 'CLOSE_WEEK'}
+TYPES = {'REGISTER', 'LIST', 'LIST_NEW', 'BUY', 'REPORT', 'REVIEW_REPORT', 'VOTE', 'END_NIGHT', 'CLOSE_WEEK'}
+HOST_ONLY = {'REVIEW_REPORT', 'END_NIGHT', 'CLOSE_WEEK'}
 MAX_BODY = 16 * 1024
 MAX_ACTS = 4
 MAX_LOG = 5000
@@ -106,8 +112,12 @@ class H(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            # 탭을 전환하면 사라진 화면의 대기 요청도 브라우저가 취소한다.
+            self.close_connection = True
 
     def body(self):
         n = int(self.headers.get('Content-Length') or 0)
@@ -155,7 +165,15 @@ class H(BaseHTTPRequestHandler):
                     since = 0   # 초기화됐거나 모르는 번호 → 처음부터
                 return self.send(200, {'epoch': ledger['epoch'], 'from': since, 'n': len(ledger['log']),
                                        'acts': [e['acts'] for e in ledger['log'][since:]], 'devices': self.devices()})
-        name = u.path.lstrip('/') or 'index.html'
+        if u.path in ('/demo', '/presentation'):
+            self.send_response(302)
+            self.send_header('Location', u._replace(path=u.path + '/').geturl())
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        name = u.path.lstrip('/')
+        if name in ('', 'demo/', 'presentation/'):
+            name += 'index.html'
         if name in FILES:
             try:
                 with open(os.path.join(WEB, name), 'rb') as f:
@@ -174,7 +192,7 @@ class H(BaseHTTPRequestHandler):
             if not (isinstance(acts, list) and 0 < len(acts) <= MAX_ACTS and all(valid_act(a) for a in acts)):
                 return self.send(400, {'error': 'bad acts'})
             if not self.is_host() and any(a['type'] in HOST_ONLY for a in acts):
-                return self.send(403, {'error': '밤 마감은 노트북에서만 합니다'})
+                return self.send(403, {'error': '신고 처리와 밤 마감은 노트북에서만 가능합니다'})
             self.mark(d.get('dev'))
             with lock:
                 if d.get('epoch') != ledger['epoch'] or d.get('base') != len(ledger['log']):
@@ -199,6 +217,11 @@ class H(BaseHTTPRequestHandler):
         self.send(404, {'error': 'not found'})
 
 
+class SharedServer(ThreadingHTTPServer):
+    # 노트북과 여러 휴대폰이 동시에 화면 파일을 요청할 수 있다.
+    request_queue_size = 64
+
+
 def main():
     global PUBLIC_URL, STORE
     ap = argparse.ArgumentParser(description='밤소리 예산 공유판 서버')
@@ -210,10 +233,10 @@ def main():
     STORE = os.path.abspath(args.store)
     load()
     PUBLIC_URL = args.url.rstrip('/') or 'http://%s:%d' % (lan_ip(), args.port)
-    srv = ThreadingHTTPServer((args.bind, args.port), H)
+    srv = SharedServer((args.bind, args.port), H)
     srv.daemon_threads = True
     print('밤소리 공유판', flush=True)
-    print('  노트북:  http://127.0.0.1:%d/#gov' % args.port)
+    print('  노트북:  http://127.0.0.1:%d/demo/#gov' % args.port)
     print('  폰:      %s   (같은 Wi-Fi)' % PUBLIC_URL)
     print('  원장:    %s  (동작 %d건)' % (STORE, len(ledger['log'])))
     print('  끄기:    Ctrl+C', flush=True)

@@ -14,6 +14,7 @@
   const SURCHARGE = 1.3;                       // 보정 걸린 슬롯의 가게 간 거래 할증 (1.2~1.5 중 기본값)
   const HOLD_LIMIT = 0.30;                     // 가게당 보유 한도 = 한 슬롯 골목 예산의 30%
   const REPORTS_PER_DAY = 3;                   // 주민 신고 하루 3회
+  const REPORT_REASONS = ['영업 구역 이탈', '미등록 영업'];
   const PENALTY = 0.8;                         // 확인된 초과·미등록 가게만 그 몫 ×0.8
   const PENALTY_CLEAN_NIGHTS = 3;              // 영업 밤 3번 무사고면 복귀
   const FORECAST_DB_PER_PCT = 0.09;            // 인파 +10% → +0.9dB (기획안 4-2)
@@ -34,6 +35,7 @@
     NEW_BLOCKED: '신규 예산 판매 중지',
     NOT_NEW_SLOT: '신규 예산이 없는 시간대',
     NOT_ENOUGH: '팔 수 있는 예산 부족',
+    REPORT_REVIEWED: '이미 처리된 신고입니다',
     REPORT_LIMIT: '오늘 신고 3회를 다 씀',
     BAD_INPUT: '입력 오류',
     NO_SUCH: '대상 없음',
@@ -239,10 +241,14 @@
   function listedSP(st, shopId, k) {
     return sum(st.listings.filter((l) => l.status === 'open' && l.seller === shopId && l.slot === k).map((l) => l.sp));
   }
+  /** 최초 확인일은 예고만 한다. 조치 중 재신고가 확인돼도 오늘의 제한은 유지한다. */
+  function penaltyActive(st, shop) {
+    return !!shop.penalty && st.day > shop.penalty.since;
+  }
   /** 쓸 수 있는 예산 (벌점 중이면 ×0.8) */
   function usable(st, shop, k) {
     const h = shop.hold[k];
-    return shop.penalty ? Math.floor(h * PENALTY) : h;
+    return penaltyActive(st, shop) ? Math.floor(h * PENALTY) : h;
   }
   function usedSP(DATA, shop, k) { return shop.reg[k] * slotOf(DATA, k).hours; }
   /** 팔 수 있는 몫 = 쓸 수 있는 예산 − 등록 사용분 − 이미 내놓은 매물 */
@@ -357,20 +363,30 @@
         return done(st, { trade }, `${buyer.name} ← ${who} ${slotOf(DATA, l.slot).lab} ${sp} SP ${split.total.toLocaleString('ko-KR')}원 (주민 기금 ${split.resident.toLocaleString('ko-KR')}원)`);
       }
 
-      // 주민 신고: 사진과 사전 등록을 대조. 하루 3회.
+      // 신고 접수와 자치구 판정을 구분한다. 주민의 추정치나 사진 유무로 제재하지 않는다.
       case 'REPORT': {
         const shop = st.shops[a.shop];
         if (!shop || !slotOf(DATA, a.slot)) return fail(state, 'NO_SUCH');
+        if (!a.resident || (a.reason != null && !REPORT_REASONS.includes(a.reason))) return fail(state, 'BAD_INPUT');
         const today = st.reports.filter((r) => r.resident === a.resident && r.day === st.day).length;
         if (today >= REPORTS_PER_DAY) return fail(state, 'REPORT_LIMIT');
-        const reg = shop.reg[a.slot];
-        const confirmed = typeof a.observedArea === 'number' ? (reg === 0 || a.observedArea > reg) : false;
-        st.seq += 1;
-        const rep = { id: 'R' + st.seq, day: st.day, resident: a.resident, shop: a.shop, slot: a.slot, observedArea: a.observedArea, photo: !!a.photo, confirmed, reason: confirmed ? (reg === 0 ? '미등록 야장' : `등록 ${reg}㎡보다 넓음`) : '등록 범위 안' };
+        const rep = { id: 'R' + (++st.seq), day: st.day, resident: a.resident, shop: a.shop, slot: a.slot,
+          reason: a.reason ?? REPORT_REASONS[0], photo: !!a.photo, confirmed: null };
         st.reports.push(rep);
-        if (confirmed) shop.penalty = { since: st.day, clean: 0 };
         return done(st, { report: rep, left: REPORTS_PER_DAY - today - 1 },
-          `주민 신고 → ${shop.name} ${slotOf(DATA, a.slot).lab}: ${rep.reason}` + (confirmed ? ' → 다음 영업 밤 그 가게 몫 ×0.8' : ''));
+          `신고 접수 · ${shop.name} ${slotOf(DATA, a.slot).lab} · ${rep.reason}`);
+      }
+
+      case 'REVIEW_REPORT': {
+        const rep = st.reports.find((r) => r.id === a.id);
+        if (!rep) return fail(state, 'NO_SUCH');
+        if (rep.confirmed !== null) return fail(state, 'REPORT_REVIEWED');
+        if (typeof a.confirmed !== 'boolean') return fail(state, 'BAD_INPUT');
+        rep.confirmed = a.confirmed;
+        rep.reviewDay = st.day;
+        const shop = st.shops[rep.shop];
+        if (rep.confirmed) shop.penalty = { since: shop.penalty?.since ?? st.day, lastReport: st.day, clean: 0 };
+        return done(st, { report: rep }, `${shop.name} ${slotOf(DATA, rep.slot).lab} · ${rep.confirmed ? '위반 확인' : '조치 없음'}`);
       }
 
       // 기금 투표: 주민 1명 1표 (다시 투표하면 바뀜)
@@ -384,6 +400,13 @@
       // 영업 밤 마감: 산 예산은 그 밤에만 쓰고 원래 주인에게 돌아감, 안 팔린 매물 만료, 벌점 가게 무사고 밤 세기
       case 'END_NIGHT': {
         settleNight(st);
+        // 토요일에는 CLOSE_WEEK도 정산한다. 영업일은 END_NIGHT에서만 넘어간다.
+        for (const shop of Object.values(st.shops)) {
+          const p = shop.penalty;
+          if (!p) continue;
+          p.clean = st.day - (p.lastReport ?? p.since); // 이전 원장에는 since만 저장됨
+          if (p.clean >= PENALTY_CLEAN_NIGHTS) shop.penalty = null;
+        }
         st.day += 1;
         openNight(DATA, st);
         return done(st, {}, `${st.day - 1}일째 밤 마감 · 산 예산 반납 · 안 팔린 매물 만료`);
@@ -471,12 +494,6 @@
       else st.zones[t.zone].slots[t.slot].totalSP -= t.sp;
     });
     st.listings.forEach((l) => { if (l.status === 'open') l.status = 'expired'; });
-    Object.values(st.shops).forEach((s) => {
-      if (!s.penalty) return;
-      if (s.penalty.since === st.day) return;          // 확인된 그 밤은 세지 않음
-      s.penalty.clean += 1;
-      if (s.penalty.clean >= PENALTY_CLEAN_NIGHTS) s.penalty = null;
-    });
   }
 
   /** 새 밤 열기: 등록은 지난번 그대로(줄어든 예산을 넘으면 맞춰 줄임), 남는 몫은 다시 자동 매물. */
@@ -523,10 +540,10 @@
 
   const Engine = {
     MULT, SPLIT_TRADE, SPLIT_NEW, SURCHARGE, HOLD_LIMIT, REPORTS_PER_DAY, PENALTY, PENALTY_CLEAN_NIGHTS,
-    VOTE_OPTIONS, ERR,
+    VOTE_OPTIONS, REPORT_REASONS, ERR,
     median, increment, nextLevel, forecast, capSP, unitPrice, splitTrade, splitNew,
     salesShare, impact, compare, simulateWeeks,
-    createState, reduce, sellable, holdLimit, usable, tally, zoneView,
+    createState, reduce, sellable, holdLimit, usable, penaltyActive, tally, zoneView,
   };
   root.Engine = Engine;
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;

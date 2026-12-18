@@ -3,46 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0e1230">
-<meta name="description" content="골목마다 시간대별 야외 자리 총량을 정하고, 남는 자리는 팔고, 시끄러우면 그 시간만 줄이는 규칙의 체험판 · 팀 반딧불이">
-<title>밤소리 예산 — 골목 밤 야외 자리 총량</title>
+<meta name="theme-color" content="#102254">
+<title>밤소리 예산 · 우리 골목 야외 영업</title>
+<meta name="description" content="야외 영업 면적을 이웃 가게와 거래하고, 골목 소음 예보와 주민 기금을 확인하세요.">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="mark.svg">
+<link rel="apple-touch-icon" href="app-192.png">
+<link rel="stylesheet" href="common.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="mode-home">
 <header>
   <div class="wrap hd">
-    <button class="brand" data-tab="home" title="처음 화면"><i aria-hidden="true"></i>밤소리 예산</button>
-    <nav class="tabs" role="tablist" aria-label="역할">
-      <button role="tab" data-tab="demo" aria-selected="false">발표</button>
-      <button role="tab" data-tab="gov" aria-selected="false">자치구</button>
-      <button role="tab" data-tab="merchant" aria-selected="true">상인</button>
-      <button role="tab" data-tab="resident" aria-selected="false">주민</button>
+    <a class="brand" href="index.html" aria-label="밤소리 예산 홈"><img src="mark.svg" width="36" alt="">밤소리 예산</a>
+    <nav class="tabs" aria-label="화면 전환">
+      <a data-tab="home" href="#home">홈</a>
+      <a href="merchant.html">사장님</a>
+      <a href="resident.html">주민</a>
+      <a data-tab="gov" href="#gov">자치구</a>
     </nav>
+    <button class="get-app" data-icon="install" data-install>앱 설치</button>
     <div class="clock">
       <button class="net" id="net" hidden></button>
       <span class="when num" id="when"></span>
-      <button class="btn go" id="endNight" title="오늘 밤 영업을 마감합니다. 토요일 밤이면 센서 판정으로 다음 주 자리 총량이 정해집니다.">밤 마감 ▸</button>
-      <button class="btn ghost" id="reset" title="시연 처음 상태로">시연 초기화</button>
+      <button class="btn go" data-icon="moon" id="endNight" title="오늘 밤 영업을 마감합니다. 토요일 밤이면 센서 판정으로 다음 주 자리 총량이 정해집니다.">밤 마감</button>
+      <button class="btn ghost" data-icon="reset" id="reset" title="체험 기록 초기화">체험 초기화</button>
     </div>
   </div>
 </header>
-
 <main class="wrap" id="view"></main>
-
 <footer class="wrap">
-  데이터: S-DoT 환경정보(서울 열린데이터광장) 2026.11.2~29 실측 4주, 시범 주는 실측 흔들림을 되풀이한 시뮬레이션(가정) ·
-  가격: 상권분석서비스 추정매출·점포(서울신용보증재단) 기반 · 팀 반딧불이
+  서울시 S-DoT · 서울신용보증재단 상권분석서비스 | 2026년 11월 실측 기반 시뮬레이션
 </footer>
-
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-
-<script src="config.js"></script>
+<script src="ui.js"></script>
 <script src="data.js"></script>
 <script src="engine.js"></script>
-<script src="map_data.js"></script>
 <script src="qr.js"></script>
 <script src="net.js"></script>
-<script src="demo.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

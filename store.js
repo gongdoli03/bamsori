@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const E = window.Engine, D = window.DATA;
-  const KEY = 'bamsori-mvp-v1';
+  const KEY = Bam.ledgerKey;
 
   // 시연용 가상 주민 투표 (app.js와 같은 값이어야 기기마다 같은 원장이 된다)
   const SEED_VOTES = { euljiro: { window: 5, sleep: 4, clean: 2 }, sindang: { clean: 3, window: 2, sleep: 3 } };

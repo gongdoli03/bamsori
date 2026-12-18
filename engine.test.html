@@ -166,18 +166,41 @@ eq('쓴 가게에서 먼저 뺌 (48 → 38 이하)', cutSt.shops['euljiro-13'].h
 
 // 주민 신고
 let rs = E.createState(D);
-let rp = run(rs, { type: 'REPORT', resident: 'r1', shop: 'A', slot: '23-01', observedArea: 30, photo: true });
-eq('등록 24㎡보다 넓은 30㎡ → 확인', [rp.ok, rp.result.report.confirmed], [true, true]);
-eq('확인된 가게 몫 ×0.8 → 48 → 38', E.usable(rp.state, rp.state.shops.A, '23-01'), 38);
-let rp2 = run(rp.state, { type: 'REPORT', resident: 'r1', shop: 'B', slot: '23-01', observedArea: 20 });
-eq('등록 범위 안이면 확인 안 됨', rp2.result.report.confirmed, false);
-let rp3 = run(rp2.state, { type: 'REPORT', resident: 'r1', shop: 'B', slot: '23-01', observedArea: 20 });
-let rp4 = run(rp3.state, { type: 'REPORT', resident: 'r1', shop: 'B', slot: '23-01', observedArea: 20 });
+const filing = { type:'REPORT', resident:'r1', shop:'A', slot:'23-01', reason:E.REPORT_REASONS[0], photo:false };
+const receipt = run(rs, filing), pending = receipt.result.report;
+eq('면적 없이 신고 접수', [receipt.ok, pending.confirmed, 'observedArea' in pending], [true, null, false]);
+eq('접수만으로는 한도 유지', run(receipt.state, {type:'END_NIGHT'}).state.shops.A.penalty, null);
+const action = { type:'REVIEW_REPORT', id:pending.id, confirmed:true };
+const rp = run(receipt.state, action);
+eq('자치구가 확인한 위반만 처리', [rp.ok,rp.result.report.confirmed], [true,true]);
+eq('한 번 처리한 건은 재판정 불가', run(rp.state, action).error, 'REPORT_REVIEWED');
+eq('존재하지 않는 신고 거부', run(rp.state, {...action,id:'missing'}).error, 'NO_SUCH');
+eq('잘못된 판정 거부', run(receipt.state, {...action,confirmed:'true'}).error, 'BAD_INPUT');
+eq('잘못된 사유 거부', run(rs, {...filing,reason:'unknown'}).error, 'BAD_INPUT');
+const delayed = run(run(receipt.state,{type:'END_NIGHT'}).state,action).state;
+eq('이전 신고를 뒤늦게 확인해도 확인 다음 밤부터 적용', [delayed.shops.A.penalty.since,E.usable(delayed,delayed.shops.A,'23-01')],[2,48]);
+const afterReport = run(rp.state, { type: 'END_NIGHT' }).state;
+const budgetA = (s) => E.usable(s, s.shops.A, '23-01');
+eq('신고 당일 그대로, 다음 영업 밤부터 해당 가게만 20% 축소',
+  [budgetA(rp.state), budgetA(afterReport), E.usable(afterReport, afterReport.shops.B, '23-01')],
+  [48, 38, 48]);
+const claim = run(rp.state, {...filing,shop:'B',photo:true,observedArea:99});
+eq('사진이나 기존 면적 입력으로 자동 판정하지 않음', [claim.result.report.confirmed,claim.state.shops.B.penalty], [null,null]);
+const rp2 = run(claim.state, {...action,id:claim.result.report.id,confirmed:false});
+eq('조치 없음은 제한 없이 종료', [rp2.result.report.confirmed,rp2.state.shops.B.penalty], [false,null]);
+let rp3 = run(rp2.state, {...filing,shop:'B'});
+let rp4 = run(rp3.state, {...filing,shop:'B'});
 eq('하루 3회 넘으면 막힘', [rp3.ok, rp4.ok, rp4.error], [true, false, 'REPORT_LIMIT']);
-let pen = rp3.state;
-for (let i = 0; i < 4; i++) pen = run(pen, { type: 'END_NIGHT' }).state;
-eq('다음 날엔 다시 신고 가능', run(pen, { type: 'REPORT', resident: 'r1', shop: 'B', slot: '23-01', observedArea: 20 }).ok, true);
-eq('영업 밤 3번 무사고 → 벌점 해제', pen.shops.A.penalty, null);
+let pen = run(rp3.state, { type: 'END_NIGHT' }).state;
+eq('다음 날엔 다시 신고 가능', run(pen, { type: 'REPORT', resident: 'r1', shop: 'B', slot: '23-01' }).ok, true);
+// 실제 자치구 마감 순서. 주 마감은 영업 밤을 추가로 세지 않는다.
+const cleanTrace = [pen.shops.A.penalty?.clean];
+for (const type of ['END_NIGHT', 'CLOSE_WEEK', 'END_NIGHT', 'END_NIGHT', 'CLOSE_WEEK']) {
+  pen = run(pen, { type, inc: {} }).state;
+  cleanTrace.push(pen.shops.A.penalty?.clean ?? null);
+}
+eq('신고 당일 제외, 무사고 3번을 채운 뒤에만 해제', [cleanTrace, pen.shops.A.penalty, E.usable(pen, pen.shops.A, '21-23')],
+  [[0, 1, 1, 2, null, null], null, 48]);
 
 // 기금 투표
 let vt = E.createState(D);

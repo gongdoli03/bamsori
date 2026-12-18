@@ -8,7 +8,7 @@
   const man = (v) => '약 ' + (Math.round(v / 1e5) * 10).toLocaleString('ko-KR') + '만 원';   // 10만 원 단위
   const sg = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
   const pct = (v) => (v * 100).toFixed(1) + '%';
-  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const css = (n) => getComputedStyle(document.body).getPropertyValue(n).trim();
   const cut = (m) => Math.round((1 - m) * 100) + '% 축소';                       // ×0.8 → "20% 축소"
   const m2 = (a) => (Math.round(a * 10) / 10).toLocaleString('ko-KR') + '㎡';      // 2시간 시간대의 야외 면적
   const why = (o) => ({ ALREADY_FILLED: '이미 팔린 자리라 막힘', STALE: '이미 팔린 자리라 막힘', OVER_BUDGET: '쓸 수 있는 자리보다 넓어서 막힘', HOLD_LIMIT: '한 가게 최대 보유량(30%) 초과로 막힘' }[o.error] || o.msg);
@@ -48,8 +48,10 @@
     const ids = Object.keys(N.shops).filter((id) => N.shops[id].zone === 'euljiro');
     const P7 = 'euljiro-07', reg7 = N.shops[P7].reg['01-03'];
     const obs7 = Math.ceil((reg7 + 10) / 2) * 2;
-    const rp = R(N, { type: 'REPORT', resident: 'r-demo', shop: P7, slot: '01-03', observedArea: obs7, photo: true });
-    const pen7 = E.usable(rp.state, rp.state.shops[P7], '01-03') / 2;
+    const received = R(N, { type: 'REPORT', resident: 'r-demo', shop: P7, slot: '01-03', photo: true });
+    const rp = R(received.state, { type: 'REVIEW_REPORT', id: received.result.report.id, confirmed: true });
+    const nextNight = R(rp.state, { type: 'END_NIGHT' }).state;
+    const pen7 = E.usable(nextNight, nextNight.shops[P7], '01-03') / 2;
     const area = (k) => ids.map((id) => N.shops[id].reg[k]);
     const tot = (k) => area(k).reduce((x, y) => x + y, 0);
     const base = D.shopBaseArea;
@@ -255,7 +257,7 @@
     const G = M.G;
     for (const [gx, gy, c] of M.grid) {
       const [x, y] = P(gx * G, (gy + 1) * G), s = G * k;
-      ctx.fillStyle = `rgba(214,242,95,${Math.min(0.45, 0.04 + Math.log10(c + 1) * 0.12)})`;
+      ctx.fillStyle = `rgba(255,207,98,${Math.min(0.45, 0.04 + Math.log10(c + 1) * 0.12)})`;
       ctx.fillRect(x, y, Math.max(1, s - 0.3), Math.max(1, s - 0.3));
     }
     const hot = css('--hot'), fly = css('--fly'), cool = css('--cool');
@@ -299,7 +301,7 @@
         `S-DoT 센서 850개의 11월 4주를 보면 주말 밤 소음이 반복해서 오른 곳은 <b class="hot">13곳(1.5%)</b>뿐이고 주변 200~600m는 1dB 이하다. 문제는 도시가 아니라 <b>골목 단위</b>다.`,
         `4주 내내 조용한 <b class="fly">63개 동</b>도 "23시 이후 야외 영업 일괄 금지" 같은 규제에 똑같이 막힌다. 이 동네들의 자정 이후 음식점 매출만 분기 <b>556억 원</b>이다.`,
       ],
-      notes: ['밤 매출과 주민 잠이 부딪친다는 문제 제기. 숫자 두 개만.', '빨간 점 13개를 가리키며: 시끄러운 곳은 이렇게 몇 곳이다.', '연두 점: 조용한데도 막힌 곳. 규제가 골목 사정을 못 본다.'],
+      notes: ['밤 매출과 주민 잠이 부딪친다는 문제 제기. 숫자 두 개만.', '빨간 점 13개를 가리키며: 시끄러운 곳은 이렇게 몇 곳이다.', '노란 점: 조용한데도 막힌 곳. 규제가 골목 사정을 못 본다.'],
       visual: (st) => `<canvas class="dm-map" data-mode="${st}" aria-label="서울 S-DoT 센서 850개 지도"></canvas>
         <div class="dm-legend">${st === 0 ? '<span><i style="background:var(--hot)"></i>주말 +2dB 초과</span><span><i style="background:var(--cool)"></i>0~2dB</span><span><i style="background:var(--fly);opacity:.6"></i>가게 밀도</span>'
           : st === 1 ? '<span><i style="background:var(--hot)"></i>4주 중 2주 이상 반복 상승 13곳</span>' : '<span><i style="background:var(--fly)"></i>조용한 63동의 센서</span>'}</div>`,
@@ -334,15 +336,15 @@
       head: ['금요일 21시, 을지로12길 가게 20곳', '23시, 지금 규제라면 골목이 통째로 꺼진다', '23시, 밤소리 예산이면 20%만 줄인다',
         '01시, 가장 시끄러운 시간', `01시, 가게 7이 등록보다 넓게 폈다`, '벌은 그 가게만 받는다'],
       text: [
-        `칸 하나가 가게 하나, 앞의 연두 면이 그 시간 야외 영업 면적이다. 밤 9시~11시는 소음 <b>${sg(med('euljiro', '21-23'))}dB</b>로 기준 안이라 그대로. 일찍 접는 A의 자리를 B가 사서 넓게 폈다.`,
+        `칸 하나가 가게 하나, 앞의 노란 면이 그 시간 야외 영업 면적이다. 밤 9시~11시는 소음 <b>${sg(med('euljiro', '21-23'))}dB</b>로 기준 안이라 그대로. 일찍 접는 A의 자리를 B가 사서 넓게 폈다.`,
         `23시 이후 야외 영업 일괄 금지. 소음이 얼마든 20곳 모두 야장을 걷는다 → 을지로동 밤 외식 매출의 <b class="hot">${pct(CMP.banAll)}</b>가 영향을 받는다.`,
         `밤 11시~새벽 1시는 소음 <b class="hot">${sg(med('euljiro', '23-01'))}dB</b>로 기준(+3)을 넘었다. 그래서 이번 주 이 시간 자리만 20% 축소 → 골목 야외 면적 <b>${m2(AL.T['21-23'])} → ${m2(AL.T['23-01'])}</b>. 가게는 계속 열고 점선과의 차이만큼만 걷는다.`,
         `${sg(med('euljiro', '01-03'))}dB, 기준(+2)을 크게 넘는다. 역시 20% 축소이고, 넘는 주가 이어지면 한 단계 더(처음보다 36% 축소). 줄어든 자리는 그 시간에 영업한 가게에서 고르게 뺀다.`,
-        `등록은 <b>${m2(AL.reg7)}</b>인데 사진에는 <b class="hot">${m2(AL.obs7)}</b>. 주민이 사진을 찍어 신고하면(하루 3회) 그 가게의 사전 등록과 바로 대조한다. 신고한 주민은 상인에게 보이지 않는다.`,
+        `등록은 <b>${m2(AL.reg7)}</b>인데 현장 확인 결과는 <b class="hot">${m2(AL.obs7)}</b>. 주민은 가게와 시간대, 사유만 골라 신고한다(하루 3회). 자치구가 위반 여부를 확인한다. 신고한 주민은 상인에게 보이지 않는다.`,
         `확인되면 <b>가게 7의 자리만 20% 축소</b>(다음 영업 밤 ${m2(AL.pen7)}), 문제없이 3번 영업하면 원래대로. 나머지 19곳은 그대로다. 하룻밤 야외 영업량은 밤소리 예산이 지금 규제의 <b class="fly">${(AL.spBam / AL.spBan).toFixed(1)}배</b>.`,
       ],
       notes: [
-        '그림 읽는 법만: 위아래 칸이 가게, 가운데가 골목길, 연두 면이 야장. 점선 = 첫날 기준 24㎡.',
+        '그림 읽는 법만: 위아래 칸이 가게, 가운데가 골목길, 노란 면이 야장. 점선 = 첫날 기준 24㎡.',
         '전부 꺼지는 장면에서 잠깐 멈추기. 소음 게이지는 그대로인데 골목만 꺼진다.',
         '다시 켜지되 조금씩 작아진다. "20%만 줄이고 장사는 계속".',
         '새벽 1시는 야장만의 소음이 아니라 두 단계로도 기준 밑으로 안 내려간다 → 관리비로 마감 분산. 질문 나오면 정직하게.',
@@ -478,11 +480,11 @@
     const c = String(window.BAMSORI_URL || '').trim();
     if (c) return c;
     const local = /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname) || /\.(localhost|test)$/.test(location.hostname);
-    return /^https?:$/.test(location.protocol) && !local ? location.origin + location.pathname : '';
+    return /^https?:$/.test(location.protocol) && !local ? new URL('../', location.href).href : '';
   }
   function qrBox(big) {
     const url = publicUrl();
-    if (!url || !window.QR) return `<div class="qr-box none"><b>배포 주소가 아직 없습니다</b><span>config.js의 BAMSORI_URL에 주소를 넣으면 여기 QR이 나옵니다.</span></div>`;
+    if (!url || !window.QR) return `<div class="qr-box none"><b>배포 주소가 아직 없습니다</b><span>공유판으로 실행하면 같은 Wi-Fi에서 사용할 수 있는 QR이 표시됩니다.</span></div>`;
     let code = '';
     try { code = window.QR.svg(url, { label: '체험 페이지 QR 코드' }); } catch (e) { code = ''; }
     return `<div class="qr-box ${big ? 'big' : ''}"><div class="qr-img">${code}</div>
@@ -498,9 +500,10 @@
   function render() {
     if (!root) return;
     const sc = SCENES[ui.scene], st = ui.step;
-    root.innerHTML = `<div class="dm">
+    const position=SCENES.slice(0,ui.scene).reduce((sum,x)=>sum+x.steps,0)+st+1, total=SCENES.reduce((sum,x)=>sum+x.steps,0);
+    root.innerHTML = `<div class="dm" data-scene="${ui.scene}"><div class="dm-meter"><i style="width:${position/total*100}%"></i></div>
       <div class="dm-text">
-        <p class="dm-kicker">${ui.scene + 1} / ${SCENES.length} · ${sc.kicker}</p>
+        <p class="dm-kicker"><b>${String(ui.scene+1).padStart(2,"0")}</b> ${sc.kicker}</p>
         <h1>${sc.head[st]}</h1>
         <p class="dm-body">${sc.text[st]}</p>
         ${ui.notes ? `<div class="dm-notes"><b>말할 것</b> ${sc.notes[st]}</div>` : ''}
@@ -511,7 +514,7 @@
         <div class="dm-dots">${SCENES.map((s, i) => `<button data-dm-go="${i}" class="${i === ui.scene ? 'cur' : ''}" aria-label="${i + 1}. ${s.kicker}">${i + 1}</button>`).join('')}</div>
         <span class="dm-step">${Array.from({ length: sc.steps }, (_, i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</span>
         <button class="btn go" data-dm="next">다음 →</button>
-        <span class="dm-keys">→ 다음 · ← 이전 · N 메모 · Q 체험 QR · F 전체 화면</span>
+        <span class="dm-keys"><button data-key="n" aria-pressed="${ui.notes}">메모 <kbd>N</kbd></button><button data-key="q">체험 QR <kbd>Q</kbd></button><button data-key="f">전체 화면 <kbd>F</kbd></button></span>
       </nav>
       ${ui.qr ? `<div class="qr-ov" data-dm="qr">${qrBox(true)}<p>Q 또는 클릭하면 닫힘</p></div>` : ''}</div>`;
     const cv = root.querySelector('.dm-map');
@@ -531,13 +534,14 @@
   }
 
   function onKey(e) {
-    if (!root || !document.body.classList.contains('mode-demo')) return;
+    if (!root || !document.body.classList.contains('mode-demo') || document.querySelector('dialog[open]')) return;
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
     else if (e.key === 'n' || e.key === 'N' || e.key === 'ㅜ') { ui.notes = !ui.notes; render(); }
     else if (e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') {
-      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});
     } else if (e.key === 'q' || e.key === 'Q' || e.key === 'ㅂ') { ui.qr = !ui.qr; render(); }
     else if (e.key === 'Escape' && ui.qr) { ui.qr = false; render(); }
     else if (e.key === 'Home') { ui.scene = 0; ui.step = 0; render(); }
@@ -545,6 +549,8 @@
   document.addEventListener('keydown', onKey);
   document.addEventListener('click', (e) => {
     if (!root) return;
+    const key = e.target.closest('[data-key]')?.dataset.key;
+    if (key) { onKey(new KeyboardEvent('keydown',{key})); return; }
     const b = e.target.closest('[data-dm],[data-dm-go]');
     if (!b || !root.contains(b)) return;
     if (b.dataset.dm === 'next') go(1);
@@ -558,7 +564,7 @@
     mount(el) {
       root = el;
       const q = new URLSearchParams(location.search);          // ?s=장면&t=단계 (확인용)
-      if (q.has('s')) { ui.scene = Math.min(SCENES.length - 1, Number(q.get('s')) || 0); ui.step = Math.min(SCENES[ui.scene].steps - 1, Number(q.get('t')) || 0); }
+      if (q.has('s')) { ui.scene = Math.min(SCENES.length - 1, Math.max(0, Math.floor(Number(q.get('s'))) || 0)); ui.step = Math.min(SCENES[ui.scene].steps - 1, Math.max(0, Math.floor(Number(q.get('t'))) || 0)); }
       render();
     },
     unmount() { root = null; },

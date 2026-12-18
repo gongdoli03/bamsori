@@ -1,0 +1,34 @@
+{
+  "name": "밤소리 예산",
+  "short_name": "밤소리",
+  "description": "우리 골목의 야외 자리와 소음 예보, 주민 기금",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#102254",
+  "icons": [
+    {
+      "src": "app-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "app-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "사장님 앱",
+      "url": "./merchant.html"
+    },
+    {
+      "name": "주민 앱",
+      "url": "./resident.html"
+    }
+  ]
+}

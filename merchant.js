@@ -1,10 +1,10 @@
-/* 밤소리 사장님 앱 — 오늘 야외 자리 / 자리 구매 / 정산
+/* 밤소리 사장님 앱 — 시간대별 면적 / 자리 구매 / 정산
  * 화면 말: SP → 야외 면적 "24㎡", ×0.8 → "20% 축소", 신규 예산 → "신규 자리". 규칙은 engine.js 그대로. */
 (function () {
   'use strict';
   const E = window.Engine, D = window.DATA, S = window.Store, X = window.Easy;
   const { $, esc, won } = X;
-  const SKEY = 'bamsori-my-shop';
+  const SKEY = 'bamsori-my-shop' + (Bam.live ? '-live' : '');
   const TABS = ['tonight', 'buy', 'money'];
   const NEW_CHUNK = 24;   // 새로 연 자리는 12㎡ × 2시간씩 판다
   const fixed = new URLSearchParams(location.search).get('shop');   // 노트북 상인 탭에 띄울 때 ?shop=A (저장 안 함)
@@ -24,28 +24,32 @@
   /** 시간대 상태: c(색) · short(띠) · text(카드) */
   function slotState(shop, v) {
     const z = D.zones[shop.zone], base = z.baseSlots.includes(v.k);
-    if (!base && !v.isNew) return { c: 'off', short: '영업 불가', text: '야외 영업 불가 시간' };
+    if (!base && !v.isNew) return { c: 'off', short: '영업 제한', text: '야외 영업 제한' };
     if (!base && shop.hold[v.k] === 0) return v.newOpen ? { c: 'n', short: '신규 판매', text: '' } : { c: 'r', short: '판매 중단', text: '' };
     if (v.level > 0) return { c: 'r', short: `${X.cut(v.mult)} 축소`, text: `${X.cut(v.mult)} 축소 중 · 지난주 소음 기준 초과` };
     if (v.median4 > v.lim) return { c: 'y', short: '주의', text: `주의 · 이번 주도 기준을 넘으면 다음 주 ${X.cut(E.MULT[1])} 축소` };
     return { c: 'g', short: '정상', text: '정상 운영' };
   }
-  function strip(shop) {
+  function strip(shop, hasNotice) {
     return X.nightStrip(E.zoneView(D, st(), shop.zone).map((v) => {
       const s = slotState(shop, v), draft = ui.draft[v.k] !== undefined ? ui.draft[v.k] : shop.reg[v.k];
       const base = D.zones[shop.zone].baseSlots.includes(v.k);
+      if (s.c === 'off' && hasNotice) {
+        return { k: v.k, c: 'off', big: Bam.icon('info', 19), sub: s.short, jump: true, target: 'limit', action: '사유 보기' };
+      }
       const big = s.c === 'off' || (!base && !draft) ? '–' : `${X.n(draft)}<small>㎡</small>`;
       return { k: v.k, c: s.c, big, sub: s.short, jump: s.c !== 'off' };
-    }), '오늘 밤 내 야외 면적');
+    }), '오늘의 야외 자리');
   }
-  function slotCard(shop, v) {
+  function slotCard(shop, v, hasNotice) {
     const k = v.k, z = D.zones[shop.zone], h = hours(k), base = z.baseSlots.includes(k);
     const hold = shop.hold[k];
     const S0 = slotState(shop, v);
-    if (!base && !v.isNew) return `<section class="e-card slot off" id="slot-${k}"><h3>${X.time(k)}</h3><p class="e-slot-s off" style="margin:0">야외 영업 불가 시간</p></section>`;
+    // 두 심야 시간대는 같은 사유이므로 안내를 한 번만 표시한다.
+    if (S0.c === 'off') return hasNotice ? '' : `<section class="e-card slot off" id="slot-${k}"><h3>${X.time(k)}</h3><p class="e-slot-s off">${S0.text}</p></section>`;
     if (!base && hold === 0) {
       return `<section class="e-card slot ${S0.c}" id="slot-${k}"><h3>${X.time(k)} <span class="e-tag new">신규</span></h3>
-        ${v.newOpen ? `<p class="e-hint">올해 새로 열린 시간이에요. 신규 자리를 구매하면 영업할 수 있어요.</p>
+        ${v.newOpen ? `<p class="e-hint">신규 자리 구매 후 영업 가능</p>
           <button class="e-btn sec" data-go="buy">신규 자리 구매하기</button>`
           : '<p class="e-slot-s r" style="margin:0">이번 주 판매 중단 · 소음 기준 초과</p>'}</section>`;
     }
@@ -59,11 +63,12 @@
     const today = st().trades.filter((t) => t.day === st().day && t.slot === k && (t.seller === shop.id || t.buyer === shop.id));
     const sold = today.filter((t) => t.seller === shop.id), bought = today.filter((t) => t.buyer === shop.id);
     return `<section class="e-card slot ${S0.c}" id="slot-${k}">
-      <h3>${X.time(k)}</h3>
-      <p class="e-slot-s ${status[0]}" style="margin:0 0 10px">${status[1]}</p>
-      <div class="e-step"><button data-st="${k}" data-d="-2" aria-label="2㎡ 줄이기" ${draft <= 0 ? 'disabled' : ''}>−</button>
+      <div class="slot-info"><h3>${X.time(k)}</h3>
+      <span class="e-slot-s ${status[0]}">${S0.short}</span></div>
+      <div class="e-step"><button data-st="${k}" data-d="-2" aria-label="${draft === 1 ? 1 : 2}㎡ 줄이기" ${draft <= 0 ? 'disabled' : ''}>−</button>
         <output class="num">${seats(draft)}<small>최대 ${X.m2(maxArea)}</small></output>
-        <button data-st="${k}" data-d="2" aria-label="2㎡ 늘리기" ${draft + 2 > maxArea ? 'disabled' : ''}>+</button></div>
+        <button data-st="${k}" data-d="2" aria-label="${maxArea - draft === 1 ? 1 : 2}㎡ 늘리기" ${draft >= maxArea ? 'disabled' : ''}>+</button></div>
+      ${S0.c === 'r' && status[1].includes('·') ? `<p class="e-hint">${status[1]}</p>` : ''}
       ${restSP && draft !== reg ? `<p class="e-hint">남는 <b>${seats(restSP / h)}</b>는 자동으로 판매돼요 · 판매 시 <b>+${won(earn)}</b></p>` : ''}
       ${draft !== reg ? `<button class="e-btn" data-reg="${k}">저장하기 <small>· ${X.m2(reg)} → ${X.m2(draft)}</small></button>` : ''}
       ${listed.length ? `<p class="e-hint">판매 중 · <b>${seats(listed.reduce((a, l) => a + l.sp, 0) / h)}</b></p>` : ''}
@@ -72,15 +77,18 @@
     </section>`;
   }
   function viewTonight(shop) {
-    const pen = shop.penalty;
-    return `${pen ? `<section class="e-card bad"><h3>주민 신고 확인</h3>
-        <p class="e-hint" style="margin:0">등록보다 넓게 영업한 것이 확인돼 야외 자리가 ${X.cut(E.PENALTY)} 줄었어요.
-        <b>${E.PENALTY_CLEAN_NIGHTS - pen.clean}일</b> 동안 문제가 없으면 원래대로 돌아와요.</p></section>` : ''}
-      ${strip(shop)}
-      <h2 class="e-h">오늘 야외 자리</h2>
-      <p class="e-lead">오후 6시까지 변경할 수 있어요. 변경하지 않으면 지난주와 같아요.</p>
-      ${E.zoneView(D, st(), shop.zone).map((v) => slotCard(shop, v)).join('')}
-      <div class="e-note"><b>소음 기준 안내</b><br>센서 측정값이 기준을 넘은 시간대만 다음 주 골목 전체 야외 자리가 ${X.cut(E.MULT[1])} 줄어요. 조용해지면 다시 늘어나요.</div>`;
+    const notice = Bam.hoursNotice(shop.zone);
+    const pen = shop.penalty, active = E.penaltyActive(st(), shop);
+    return `${pen ? `<section class="e-card bad"><h3>야외 영업 위반 확인</h3>
+        <p class="e-hint" style="margin:0">${active
+          ? `야외 면적 한도 ${X.cut(E.PENALTY)} 축소 중 · 무사고 ${pen.clean}/${E.PENALTY_CLEAN_NIGHTS}회`
+          : `오늘 한도는 그대로예요. 다음 영업일부터 야외 면적 한도가 <b>${X.cut(E.PENALTY)}</b> 줄어요.`}
+        <br>문제없이 ${E.PENALTY_CLEAN_NIGHTS}번 영업하면 한도가 돌아와요.</p></section>` : ''}
+      ${strip(shop, !!notice)}
+      <h2 class="e-h">시간대별 면적</h2>
+      <p class="e-lead">오후 6시까지 변경 · 남는 면적은 자동 판매</p>
+      ${E.zoneView(D, st(), shop.zone).map((v) => slotCard(shop, v, !!notice)).join('')}
+      ${notice}`;
   }
   function register(k) {
     const shop = me(), area = ui.draft[k];
@@ -118,7 +126,7 @@
       <div><div class="who"><span class="e-tag new">신규</span> 상생협의체</div>
         <div class="what">${seats(NEW_CHUNK / h)}</div><div class="when">${X.time(z.newSlot)} · 남은 자리 ${X.m2(v.newLeft / h)}</div></div>
       <button class="e-btn" data-buynew="1">구매 · ${won(split.total)}</button></div>
-      <p class="e-hint">결제 금액의 60%는 동네 주민 기금으로 적립돼요</p></section>`;
+</section>`;
   }
   function receiptCard(r) {
     const parts = [['판매 가게', r.split.seller, 'var(--cool)'], ['주민 기금', r.split.resident, 'var(--fly)'], ['관리비', r.split.mgmt, 'var(--amb)'], ['운영비', r.split.platform, '#8a93b5']]
@@ -132,13 +140,35 @@
   function viewBuy(shop) {
     const offers = st().listings.filter((l) => l.status === 'open' && l.kind === 'trade' && l.zone === shop.zone && l.seller !== shop.id);
     return `<h2 class="e-h">자리 구매</h2>
-      <p class="e-lead">이웃 가게가 판매하는 야외 자리를 구매할 수 있어요. 구매한 자리는 당일만 사용돼요.</p>
+      <p class="e-lead">오늘 밤만 사용 가능</p>
       ${ui.receipt ? receiptCard(ui.receipt) : ''}
       <h3 class="e-q">이웃 가게 판매 자리</h3>
       ${offers.length ? offers.map(offerCard).join('') : '<div class="e-note">지금 판매 중인 자리가 없어요.</div>'}
       <h3 class="e-q">신규 자리</h3>
       ${newCard(shop)}
-      <div class="e-note">결제 금액 일부는 골목 주민 기금으로 적립돼요. (가게 간 거래 15% · 신규 자리 60%)</div>`;
+      ${Bam.hoursNotice(shop.zone)}`;
+  }
+  function confirmPurchase(id,version) {
+    const shop=me(), day=st().day, z=D.zones[shop.zone];
+    const l=id ? st().listings.find(o=>o.id===id) : null;
+    if(id && (!l||l.status!=='open'||l.version!==version))return X.toast('이미 바뀐 자리예요. 다시 확인해 주세요.','ng');
+    const k=l?l.slot:z.newSlot, amount=l?l.sp:NEW_CHUNK;
+    const price=l?E.splitTrade(amount,z.price,view(shop.zone,k).level):E.splitNew(amount,z.price);
+    const rows=[['판매 가게',price.seller],['주민 기금',price.resident],['관리비',price.mgmt],['운영비',price.platform]];
+    const seller=l?st().shops[l.seller].name:'상생협의체';
+    const html=`<div class="order"><small>${esc(seller)} · ${X.time(k)}</small>
+      <strong>${seats(amount/hours(k))} <span>${won(price.total)}</span></strong></div>
+      ${rows.filter(row=>row[1]>0).map(([text,v])=>`<div class="e-row"><span>${text}</span><b>${won(v)}</b></div>`).join('')}
+      <p class="e-hint">오늘 밤만 사용 가능 · 체험용으로 실제 결제되지 않아요.</p>`;
+    const dialog=Bam.sheet('구매 내역 확인',html,won(price.total)+' 구매',()=>{
+      const now=st(), current=now.listings.find(o=>o.id===id);
+      if(now.day!==day||shop.id!==ui.shop|| (id&&(!current||current.status!=='open'||current.version!==version||current.sp!==amount))){
+        X.toast('거래 조건이 바뀌었어요. 다시 확인해 주세요.','ng');render();return;
+      }
+      if(id)buy(id,version);else buyNew();
+      render();window.scrollTo(0,0);
+    });
+    dialog.dataset.order='';
   }
   function buy(id, ver) {
     const shop = me(), l = st().listings.find((x) => x.id === id);
@@ -179,16 +209,15 @@
         return `<div class="e-row"><span>${t.day}일차 · ${X.time(t.slot)}<br>${seats(t.sp / h)} ${sell ? '판매' : '구매'}</span>
           <b class="${sell ? 'plus' : 'minus'} num">${sell ? '+' + won(t.split.seller) : '−' + won(t.split.total)}</b></div>`;
       }).join('') : '<p class="e-hint" style="margin:0">거래 내역이 없어요.</p>'}</section>
-      <div class="e-note">판매 금액의 70%가 정산돼요. 나머지는 주민 기금·관리비·운영비로 나뉘어요.<br>체험 버전은 실제 결제가 이뤄지지 않아요.</div>`;
+      <div class="e-note">판매 금액의 70% 정산</div>`;
   }
 
   // ── 화면 ──────────────────────────────────────────
   function viewPick() {
-    return `<div class="e-pick"><div class="e-brand"><i></i><b>밤소리</b> 사장님</div>
-      <h1>가게를<br>선택해 주세요</h1>
-      <p>체험용 가게예요. 실제 서비스는 사업자 인증 후 이용할 수 있어요.</p>
+    return `<div class="e-pick"><div class="e-top-r">${X.brand('사장님')}<button data-install>${Bam.icon('install',16)}앱 설치</button></div>
+      <h1>내 가게 선택</h1>
       ${Object.keys(D.demoShops).map((id) => { const s = D.demoShops[id]; return `<button class="e-opt" data-shop="${id}" aria-pressed="${ui.shop === id}"><b>${esc(s.name)} · ${esc(s.kind)}</b><span>${esc(D.zones[s.zone].name)}</span></button>`; }).join('')}
-      <p class="e-foot"><a href="index.html">← 밤소리 예산 처음 화면</a></p>
+      <p class="e-foot"><a target="_top" href="${Bam.home}">← 밤소리 예산 처음 화면</a></p>
     </div>`;
   }
   function render() {
@@ -196,20 +225,20 @@
     if (!ui.shop) { $('app').innerHTML = viewPick(); nav.hidden = true; return; }
     const shop = me();
     const body = ui.tab === 'buy' ? viewBuy(shop) : ui.tab === 'money' ? viewMoney(shop) : viewTonight(shop);
-    $('app').innerHTML = `<header class="e-top">
-        <div class="e-top-r"><div class="e-brand"><i></i><b>밤소리</b> 사장님</div>${X.netBadge()}</div>
-        <div class="e-where"><h1>${esc(shop.name)} · ${esc(shop.kind)}</h1><span>${esc(D.zones[shop.zone].name)} · ${X.night(st())}</span>
-          <button class="e-change" data-pick="1">변경</button></div>
-      </header>${body}`;
+    $('app').innerHTML = X.header('사장님',shop.name+' · '+shop.kind,D.zones[shop.zone].name+' · '+X.night(st())) + body;
     nav.hidden = false;
     nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.go === ui.tab ? 'page' : 'false'));
   }
 
+  window.addEventListener('hashchange',()=>{
+    if(TABS.includes(location.hash.slice(1))){ui.tab=location.hash.slice(1);render();window.scrollTo(0,0);}
+  });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.hasAttribute('data-history')) return X.inbox(ui.shop,me().zone);
     if (b.dataset.shop) { ui.shop = b.dataset.shop; try { if (!fixed) localStorage.setItem(SKEY, ui.shop); } catch (x) { /* 계속 */ } ui.draft = {}; ui.receipt = null; render(); return; }
-    if (b.dataset.pick) { ui.shop = null; render(); return; }
+    if (b.dataset.pick) { ui.shop = null; render(); window.scrollTo(0, 0); return; }
     if (b.dataset.jump) { const el = $('slot-' + b.dataset.jump); if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); return; }
     if (b.dataset.go) { ui.tab = b.dataset.go; history.replaceState(null, '', '#' + ui.tab); render(); window.scrollTo(0, 0); return; }
     if (b.dataset.st) {
@@ -221,11 +250,11 @@
       render(); return;
     }
     if (b.dataset.reg) { register(b.dataset.reg); render(); return; }
-    if (b.dataset.buy) { buy(b.dataset.buy, Number(b.dataset.ver)); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-    if (b.dataset.buynew) { buyNew(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (b.dataset.buy) confirmPurchase(b.dataset.buy,Number(b.dataset.ver));
+    if (b.dataset.buynew) confirmPurchase();
   });
 
-  // 다른 휴대폰에서 생긴 일 알리기: 내 자리가 팔림 · 주민 신고 확인 · 주 판정
+  // 다른 휴대폰에서 생긴 일 알리기: 내 자리가 팔림 · 야외 영업 위반 확인 · 주 판정
   let seen = null;
   function snap() {
     const m = ui.shop && st().shops[ui.shop];
@@ -241,11 +270,11 @@
       const n = sold.reduce((a, t) => a + t.sp / hours(t.slot), 0), got = sold.reduce((a, t) => a + t.split.seller, 0);
       X.notify(`내 자리가 팔렸어요 · +${won(got)}`, `${X.time(sold[0].slot)} ${X.m2(n)} · 정산에 바로 반영됐어요`, 'ok');
     }
-    if (seen.pen && !prev.pen) X.notify('주민 신고가 확인됐어요', `다음 영업 밤 야외 자리가 ${X.cut(E.PENALTY)} 줄어요`, 'ng');
+    if (seen.pen && !prev.pen) X.notify('자치구가 위반을 확인했어요', `다음 영업 밤 야외 자리가 ${X.cut(E.PENALTY)} 줄어요`, 'ng');
   }
 
   // 밤이 바뀌면 고치던 값은 버린다
   let lastDay = null;
-  S.subscribe(() => { if (lastDay !== st().day) { ui.draft = {}; ui.receipt = null; lastDay = st().day; } notice(); X.whenIdle(render); });
+  S.subscribe(() => { document.querySelector('dialog[data-order],dialog[data-inbox]')?.close(); if (lastDay !== st().day) { ui.draft = {}; ui.receipt = null; lastDay = st().day; } notice(); X.whenIdle(render); });
   S.init({ say: X.say }).then(() => { lastDay = st().day; seen = snap(); render(); });
 })();

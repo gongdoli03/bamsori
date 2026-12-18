@@ -7,15 +7,18 @@
 
 ## 바로 써 보기
 
-**시연 URL: https://gongdoli03.github.io/bamsori/** (로그인 없이 PC·휴대폰에서 바로 열림)
+**서비스 홈 · 시연 URL  https://gongdoli03.github.io/bamsori/** (로그인 없이 PC·휴대폰에서 바로 열림)
 
 | 화면 | 주소 | 내용 |
 |---|---|---|
-| 발표 · 전체 화면 | [index.html](./index.html) | 발표 장면, 자치구(중구청)·상인·주민 탭 |
+| 서비스 홈 | [index.html](./index.html) | 사장님·주민·자치구 역할 선택 |
+| 자치구 | [현황](./index.html#gov) | 거래·소음·신고 현황, 밤 마감, 주간 보고서 |
+| 발표 | [presentation/](./presentation/) | 9개 장면, 방향키 이동, N 메모, F 전체 화면, Q 서비스 QR |
+| 현장 시연 | [demo/](./demo/) | 두 앱을 나란히 열어 거래와 신고를 시연 |
 | 사장님 앱 | [merchant.html](./merchant.html) | 오늘 야외 자리 등록, 남는 자리 자동 판매, 자리 구매, 정산 |
 | 주민 앱 | [resident.html](./resident.html) | 오늘 밤 소음 예보, 야장 신고, 동네 기금 투표 |
 
-로그인 없이 바로 열립니다. 기록은 브라우저(localStorage)에 저장되며, 자치구 탭 위쪽 '시연 초기화'로 처음 상태로 돌릴 수 있습니다.
+로그인 없이 바로 열립니다. 단독 실행 시 서비스와 현장 시연 기록은 브라우저에 따로 저장됩니다. 각 자치구 화면에서 서비스는 **체험 초기화**, 현장 시연은 **시연 초기화**를 사용합니다. 발표는 자체 예시로 동작합니다.
 
 ## 어떻게 동작하나요
 
@@ -31,7 +34,9 @@
 | `engine.js` | 규칙 엔진 (등록·판매·구매·신고·주 마감·분배) |
 | `engine.test.html` | 엔진 테스트 (브라우저로 열면 결과 표시) |
 | `data.js`, `map_data.js` | 서울 열린데이터에서 만든 가공 지표 |
-| `app.js`, `demo.js`, `index.html`, `style.css` | 발표·전체 화면 |
+| `index.html`, `app.js`, `style.css` | 서비스 홈과 자치구 화면 |
+| `presentation/`, `demo.js`, `config.js` | 발표 화면과 참여 QR 설정 |
+| `demo/` | 현장 시연용 앱 두 대 |
 | `merchant.*`, `resident.*`, `store.js`, `easy.*` | 사장님 앱·주민 앱 |
 | `qr.js` | QR 코드 생성 (외부 라이브러리 없이 직접 구현) |
 | `net.js`, `server/공유판.py` | 현장용 공유판: 노트북 1대를 서버로 여러 휴대폰이 같은 원장을 씀 |
@@ -44,7 +49,7 @@
 python3 server/공유판.py
 ```
 
-노트북에서 `http://127.0.0.1:8000/#gov`, 같은 Wi-Fi의 휴대폰에서 화면에 나온 주소로 접속합니다. 밤 마감·초기화는 노트북에서만 할 수 있습니다.
+노트북에서 `http://127.0.0.1:8000/demo/#gov`, 같은 Wi-Fi의 휴대폰에서 화면에 나온 주소로 접속합니다. 공유판에서는 서비스와 현장 시연이 같은 원장을 사용합니다. 밤 마감·초기화는 노트북에서만 할 수 있습니다.
 
 ## 데이터 출처
 
@@ -58,6 +63,6 @@ python3 server/공유판.py
 
 ## 만든 방법
 
-HTML·CSS·JavaScript(외부 라이브러리 없음), Python 표준 라이브러리. 개발에 생성형 AI(Claude Code)를 활용했습니다.
+HTML·CSS·JavaScript(외부 라이브러리 없음), Python 표준 라이브러리. 개발에 생성형 AI(Claude Code, Codex)를 활용했습니다.
 
 시범 주 화면은 실측 4주의 흔들림을 되풀이한 시뮬레이션(가정)입니다.

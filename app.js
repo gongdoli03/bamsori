@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const E = window.Engine, D = window.DATA;
-  const KEY = 'bamsori-mvp-v1';
+  const KEY = Bam.ledgerKey;
   const $ = (id) => document.getElementById(id);
   const won = (v) => Math.round(v).toLocaleString('ko-KR') + '원';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,10 +29,15 @@
     });
     return s;
   }
-  if (new URLSearchParams(location.search).has('pdf')) document.body.classList.add('pdf');   // 발표자료 PDF 캡처용: 머리·조작 줄 숨김
   let st = seeded(load() || E.createState(D));
-  const startTab = (location.hash || '').replace('#', '');
-  const ui = { tab: ['home', 'demo', 'gov', 'merchant', 'resident'].includes(startTab) ? startTab : 'home', join: false };
+  function currentTab() {
+    const tab = location.hash.slice(1);
+    if (tab === 'gov') return tab;
+    if (window.Live) return tab === 'resident' ? 'resident' : 'merchant';
+    if (tab === 'merchant' || tab === 'resident') location.replace(tab + '.html');
+    return 'home';
+  }
+  const ui = { tab: currentTab(), join: false };
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? s : null; } catch (e) { return null; }
   }
@@ -86,7 +91,7 @@
     const a = document.activeElement;
     if (a && a.closest && a.closest('#view') && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { NET.dirty = true; renderClock(); renderNet(); return; }
     NET.dirty = false;
-    if (ui.tab === 'demo') { renderClock(); renderNet(); } else render();
+    render();
   }
   function rebuild(epoch) {
     NET.epoch = epoch; NET.n = 0; NET.base = fresh();
@@ -101,7 +106,7 @@
     if (b.epoch !== NET.epoch || b.n < NET.n) {
       const wasReset = !!NET.epoch && b.epoch !== NET.epoch;
       rebuild(b.epoch); changed = true;
-      if (wasReset) { NET.pending = []; toast('노트북에서 시연을 처음 상태로 되돌렸습니다', 'ok'); }
+      if (wasReset) { NET.pending = []; toast('노트북에서 체험을 처음 상태로 되돌렸습니다', 'ok'); }
     }
     const skip = NET.n - b.from;
     if (skip < 0) { rebuild(b.epoch); return pull(false); }
@@ -192,8 +197,6 @@
       rebuild(h.epoch);
       try { await pull(false); } catch (e) { NET.online = false; }
       st = NET.base;
-      if (NET.host && NET.url) window.BAMSORI_URL = NET.url;   // 발표 마지막 장 QR도 공유판 주소로
-      window.BAMSORI_SHARED = true;
       listen();
     }
     render();
@@ -216,33 +219,6 @@
   function shopsOf(zk) { return Object.values(st.shops).filter((s) => s.zone === zk); }
   const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1);
 
-  // ── 상인·주민 탭: 휴대폰 앱을 그대로 띄운다 (같은 브라우저라 기록도 같이 움직인다) ──
-  const PHONES = {
-    merchant: { title: '사장님 앱', page: 'merchant.html', what: '오늘 펼 야외 면적을 정하고, 남는 자리를 팔거나 이웃 자리를 사요.',
-      phones: [['merchant.html?shop=A', '상인 A'], ['merchant.html?shop=B', '상인 B']],
-      tip: '상인 A에서 야외 면적을 줄여 저장하면, 상인 B의 자리 구매에 바로 올라와요.' },
-    resident: { title: '주민 앱', page: 'resident.html', what: '오늘 밤 소음 예보를 보고, 야장을 신고하고, 동네 기금 쓰임새에 투표해요.',
-      phones: [['resident.html?zone=euljiro', '주민 · 을지로'], ['merchant.html?shop=A', '상인 A · 신고받는 가게']],
-      tip: '주민이 상인 A를 신고하면, 확인되는 순간 상인 A의 다음 영업 밤 자리가 줄어요.' },
-  };
-  function renderPhones(kind) {
-    const v = $('view'), P = PHONES[kind];
-    if (v.dataset.phones === kind) return;            // 이미 떠 있으면 다시 그리지 않는다 (앱 안 화면 유지)
-    v.dataset.phones = kind;
-    v.innerHTML = `<section class="ph">
-      <div class="ph-side">
-        <h1>${P.title}</h1>
-        <p>${P.what}</p>
-        <p class="ph-tip">${P.tip}</p>
-        <a class="ph-open" href="${P.page}" target="_blank" rel="noopener">새 창으로 열기</a>
-        <p class="ph-note">휴대폰에서는 발표 화면에서 Q를 누르면 나오는 QR로 열 수 있어요.</p>
-      </div>
-      <div class="ph-row">${P.phones.map(([src, lab]) => `<figure class="ph-dev">
-        <figcaption>${esc(lab)}</figcaption>
-        <div class="ph-frame"><iframe src="${src}" title="${esc(lab)} 화면" loading="lazy"></iframe></div>
-      </figure>`).join('')}</div>
-    </section>`;
-  }
   const pct = (v) => (v * 100).toFixed(1) + '%';
   // 화면 말: SP(1㎡·1시간) → 2시간 시간대의 야외 면적(㎡), ×0.8 → 20% 축소
   const area = (sp) => sp / 2;                                    // 2시간 시간대의 SP → ㎡
@@ -260,7 +236,7 @@
 
   function slotVerdict(zk, v) {
     const z = D.zones[zk], base = z.baseSlots.includes(v.k);
-    if (!base && !v.isNew) return { t: '23시 이후 금지', c: '' };
+    if (!base && !v.isNew) return { t: '영업 제한', c: '' };
     if (!base) return v.newOpen ? { t: '새 자리 판매', c: 'fly' } : { t: '판매 중지', c: 'hot' };
     if (v.level) return { t: `${cutTxt(v.mult)} (${v.level}단계)`, c: 'hot' };
     return v.median4 > v.lim ? { t: '기준 초과', c: 'amb' } : { t: '그대로', c: 'fly' };
@@ -273,11 +249,19 @@
       <em style="top:${y(lim)}%"></em></div>`;
   }
 
+  function penaltySummary(shops) {
+    const affected = shops.filter((s) => s.penalty);
+    const active = affected.filter((s) => E.penaltyActive(st, s)).length;
+    const pending = affected.length - active;
+    return [active && `${cutTxt(E.PENALTY)} 중 ${active}곳`,
+      pending && `다음 영업일부터 ${cutTxt(E.PENALTY)} ${pending}곳`].filter(Boolean).join(' · ');
+  }
+
   function zoneCard(zk) {
     const z = D.zones[zk], f = st.funds[zk], views = E.zoneView(D, st, zk);
     const trades = st.trades.filter((t) => t.zone === zk);
     const reps = st.reports.filter((r) => st.shops[r.shop].zone === zk);
-    const pen = shopsOf(zk).filter((s) => s.penalty);
+    const pen = penaltySummary(shopsOf(zk));
     const weeks = st.week - 1;
     return `<section class="card gv-z" aria-labelledby="gz-${zk}">
       <div class="gv-zh"><div><h2 id="gz-${zk}">${z.name} <span class="tag">${z.type}</span></h2>
@@ -293,11 +277,12 @@
           <td class="r ${v.median4 > v.lim ? 'hot' : ''}"><b>${sign(v.median4)}</b></td><td class="r">+${v.lim}</td>
           <td><span class="tag ${vd.c}">${vd.t}</span></td><td class="r">${tot}</td></tr>`;
       }).join('')}</tbody></table>
+      ${Bam.hoursNotice(zk)}
       <div class="gv-zf">
         <div><span>거래</span><b class="num">${trades.length}건 · ${m2(area(trades.reduce((a, t) => a + t.sp, 0)))}</b></div>
         <div><span>주민 기금</span><b class="num fly">${won(f.resident)}</b></div>
         <div><span>관리비</span><b class="num">${won(f.mgmt)}</b></div>
-        <div><span>신고 확인 / 접수</span><b class="num">${reps.filter((r) => r.confirmed).length} / ${reps.length}건${pen.length ? ` · <em class="amb">20% 축소 ${pen.length}곳</em>` : ''}</b></div>
+        <div><span>위반 확인 / 접수</span><b class="num">${reps.filter((r) => r.confirmed).length} / ${reps.length}건${pen ? ` · <em class="amb">${pen}</em>` : ''}</b></div>
       </div>
     </section>`;
   }
@@ -317,30 +302,51 @@
       all += 1; if (v.level) over += 1;
     }));
     const reps = st.reports, conf = reps.filter((r) => r.confirmed).length;
-    const pen = Object.values(st.shops).filter((s) => s.penalty).length;
+    const pen = penaltySummary(Object.values(st.shops));
     const fund = zoneKeys().reduce((a, zk) => a + st.funds[zk].resident, 0);
     return `<div class="gv-k">
-      <div class="card"><span>을지로12길 · 지금 판정으로 줄어드는 밤 야외 매출</span><strong class="num">${pct(cmp.bam)}</strong><em>23시 일괄 금지라면 <b class="hot">${pct(cmp.banAll)}</b></em></div>
-      <div class="card"><span>기준을 넘어 줄인 시간대</span><strong class="num ${over ? 'hot' : 'fly'}">${over} / ${all}</strong><em>나머지는 그대로 · 조용해지면 한 단계씩 회복</em></div>
-      <div class="card"><span>주민 신고 확인 / 접수</span><strong class="num">${conf} / ${reps.length}건</strong><em>${pen ? `그 가게만 20% 축소 · 지금 ${pen}곳` : '조치 중인 가게 없음'} · 사전 등록과 자동 대조</em></div>
-      <div class="card"><span>주민 기금 (두 골목)</span><strong class="num fly">${won(fund)}</strong><em>구청 수입 아님 · 용처는 주민 투표</em></div>
+      <div class="card"><span>을지로 야간 매출 영향 비중</span><strong class="num">${pct(cmp.bam)}</strong><em>23시 일괄 금지라면 <b class="hot">${pct(cmp.banAll)}</b></em></div>
+      <div class="card"><span>소음 기준 초과로 축소된 시간대</span><strong class="num ${over ? 'hot' : 'fly'}">${over} / ${all}</strong><em>나머지는 그대로 · 조용해지면 한 단계씩 회복</em></div>
+      <div class="card"><span>위반 확인 / 신고 접수</span><strong class="num">${conf} / ${reps.length}건</strong><em>${pen || '확인 대기 ' + reps.filter(r => r.confirmed === null).length + '건'}</em></div>
+      <div class="card"><span>누적 주민 기금</span><strong class="num fly">${won(fund)}</strong><em>두 골목 합계 · 사용처는 주민 투표</em></div>
     </div>`;
   }
 
+  function reviewQueue() {
+    const pending = st.reports.filter(r => r.confirmed === null);
+    if (!pending.length) return '';
+    return `<section class="card review-queue" aria-labelledby="qTitle">
+      <h2 id="qTitle">주민 신고 <span class="tag">확인 대기 ${pending.length}건</span></h2>
+      ${pending.map(r => {
+        const shop = st.shops[r.shop];
+        return `<article class="review-case">
+          <div><b>${esc(shop.name)} · ${esc(shop.kind || D.zones[shop.zone].name)}　${esc(r.reason)}</b>
+          <p>${esc(D.zones[shop.zone].name)} · ${r.day}번째 밤 · ${slotLab(r.slot)}${r.photo ? ' · 모의 사진 첨부' : ''}</p></div>
+          ${NET.on && !NET.host ? '<span class="tag">노트북에서 처리</span>' :
+            `<div class="review-buttons"><button class="btn sm" data-review="${esc(r.id)}" data-action="dismiss">조치 없음</button>
+            <button class="btn sm go" data-review="${esc(r.id)}" data-action="confirm">위반 확인</button></div>`}
+        </article>`;
+      }).join('')}
+    </section>`;
+  }
+
   function reportLog() {
-    const reps = st.reports.slice().reverse().slice(0, 8);
+    const reps = st.reports.filter(r => r.confirmed !== null).slice(-8).reverse();
     const rows = reps.map((r) => {
       const s = st.shops[r.shop];
-      const state = !r.confirmed ? '<span class="tag">조치 없음</span>'
-        : s.penalty && s.penalty.since >= r.day ? `<span class="tag amb">20% 축소 · 문제없이 ${s.penalty.clean}/${E.PENALTY_CLEAN_NIGHTS}밤</span>` : '<span class="tag fly">회복</span>';
+      let state = '<span class="tag">조치 없음</span>';
+      if (r.confirmed) {
+        if (!s.penalty || (r.reviewDay ?? r.day) < s.penalty.since) state = '<span class="tag fly">회복</span>';
+        else if (!E.penaltyActive(st, s)) state = `<span class="tag amb">다음 영업일부터 ${cutTxt(E.PENALTY)}</span>`;
+        else state = `<span class="tag amb">${cutTxt(E.PENALTY)} 중 · 무사고 ${s.penalty.clean}/${E.PENALTY_CLEAN_NIGHTS}회</span>`;
+      }
       return `<tr><td>${r.day}번째 밤</td><td>${esc(D.zones[s.zone].name)} · ${esc(s.name)}</td><td>${slotLab(r.slot)}</td>
-        <td class="r">${m2(r.observedArea)}${r.photo ? '' : ' (사진 없음)'}</td><td>${r.confirmed ? `<b class="hot">${esc(plain(r.reason))}</b>` : esc(plain(r.reason))}</td><td>${state}</td></tr>`;
+        <td>${esc(r.reason)}</td><td>${state}</td></tr>`;
     }).join('');
     return `<section class="card" aria-labelledby="h-rep">
-      <h2 id="h-rep">신고 · 조치 기록</h2>
-      <p class="sub">주민 사진 신고를 가게 사전 등록과 자동 대조합니다. 신고자 정보는 상인에게 보이지 않습니다. 구청은 결과만 봅니다.</p>
-      ${rows ? `<table class="mkt num"><thead><tr><th>접수</th><th>가게</th><th>시간대</th><th class="r">사진 속 면적</th><th>대조</th><th>조치</th></tr></thead><tbody>${rows}</tbody></table>`
-        : '<div class="empty">아직 접수된 신고가 없습니다. 주민 탭에서 사진 신고를 넣어 볼 수 있습니다.</div>'}
+      <h2 id="h-rep">신고 처리 내역</h2>
+      ${rows ? `<table class="mkt num"><thead><tr><th>접수</th><th>가게</th><th>시간대</th><th>사유</th><th>조치</th></tr></thead><tbody>${rows}</tbody></table>`
+        : '<div class="empty">처리한 신고가 없습니다.</div>'}
       <h2 style="margin-top:16px">최근 기록</h2>
       <ul class="log">${st.log.slice(-6).reverse().map((l) => `<li><b>${l.day}번째 밤</b>${esc(plain(l.text))}</li>`).join('') || '<li>아직 기록이 없습니다.</li>'}</ul>
     </section>`;
@@ -374,7 +380,7 @@
       const reps = st.reports.filter((r) => st.shops[r.shop].zone === zk);
       lines.push(`- ${z.name}(${z.type}): ${cut.length ? cut.join(', ') : '기준 이내, 그대로'}` +
         (nw ? ` / 새 자리 ${nw.lab} ${nw.newOpen ? '판매 중' : '판매 중지'}` : '') +
-        ` / 거래 ${trades.length}건 / 주민 기금 ${won(st.funds[zk].resident)} / 신고 확인 ${reps.filter((r) => r.confirmed).length}건(접수 ${reps.length})`);
+        ` / 거래 ${trades.length}건 / 주민 기금 ${won(st.funds[zk].resident)} / 위반 확인 ${reps.filter((r) => r.confirmed).length}건(접수 ${reps.length})`);
     });
     const cmp = E.compare(euljiroLevels(), D.sales);
     lines.push(`- 을지로12길 영향받는 밤 야외 매출 ${pct(cmp.bam)} (23시 일괄 금지 시 ${pct(cmp.banAll)})`);
@@ -385,15 +391,19 @@
   function renderGov() {
     const report = weeklyReport();
     $('view').innerHTML = `
-      <div class="gv-top"><div><h2>중구청 · 시범 구역 2곳</h2>
-        <p class="sub">구청은 골목 총량과 소음 기준만 정합니다. 센서 판정, 자리 조정, 거래 분배, 신고 대조는 매주 자동으로 처리되고, 여기서는 결과만 봅니다.</p></div></div>
+      <div class="gv-top"><div><p>${Bam.icon('pin',16)} 서울 중구 · 시범 구역 2곳</p><h2>야간 영업 현황</h2></div><span>11월 4주 실측 · 시범 주 시뮬레이션</span></div>
       ${govKpis()}
+      ${reviewQueue()}
       <div class="g2 gv-zs">${zoneKeys().map(zoneCard).join('')}</div>
       <div class="g2" style="margin-top:14px">${reportLog()}<div class="gv-side">${govRules()}
         <section class="card" aria-labelledby="h-wr" style="margin-top:14px"><h2 id="h-wr">주간 보고서</h2>
-          <p class="sub">민원 대응·의회 보고용 요약. 토요일 밤 마감 때마다 새로 계산됩니다.</p>
           <textarea id="gvReport" class="gv-rep" readonly rows="${report.split('\n').length + 1}">${esc(report)}</textarea>
           <button class="btn sm go" id="gvCopy">보고서 복사</button></section></div></div>`;
+    document.querySelectorAll('.gv-k .card').forEach((el,i)=>el.insertAdjacentHTML('afterbegin',Bam.icon(['chart','sound','flag','wallet'][i],19)));
+    document.querySelectorAll('.gv-z,.card[aria-labelledby="h-rep"]').forEach(el=>{
+      const t=el.querySelector('table');
+      if(t){ const scroller=document.createElement('div');scroller.className='table-scroll';t.before(scroller);scroller.append(t); }
+    });
   }
 
   function copyReport() {
@@ -404,70 +414,55 @@
   }
 
   // ── 처음 화면 ───────────────────────────────────────
-  // 얼굴은 을지로12길의 오늘 밤 한 줄: 지금 규제(23시 일괄 금지)와 밤소리 예산을 위아래로
-  function homeStrip() {
-    const zk = 'euljiro', z = D.zones[zk];
-    const T = { '21-23': '밤 9시', '23-01': '11시', '01-03': '새벽 1시', '03-05': '3시' };
-    const views = E.zoneView(D, st, zk);
-    const risk = (v) => { const f = E.forecast(v.median4, 0, v.lim).risk; return f === 'high' ? ['r', '시끄러움'] : f === 'mid' ? ['y', '보통'] : ['g', '조용']; };
-    const ban = views.map((v) => v.k === '21-23'
-      ? `<div class="hs-seg on"><b>영업</b></div>` : `<div class="hs-seg shut"><b>닫힘</b></div>`).join('');
-    const ours = views.map((v) => {
-      const [c, t] = risk(v), base = z.baseSlots.includes(v.k);
-      const over = v.median4 > v.lim;
-      return `<div class="hs-seg ${c}"><b>${base ? '영업' : '닫힘'}</b><span>${t}</span>${over ? '<em>넘으면 다음 주 20% 축소</em>' : ''}</div>`;
-    }).join('');
-    return `<figure class="hs" aria-label="을지로12길 오늘 밤 비교">
-      <div class="hs-row"><p class="hs-lab">23시 이후 다 막으면</p><div class="hs-bar">${ban}</div></div>
-      <div class="hs-row ours"><p class="hs-lab">밤소리 예산</p><div class="hs-bar">${ours}</div></div>
-      <div class="hs-ruler" aria-hidden="true"><span></span><div>${views.map((v) => `<span>${T[v.k]}</span>`).join('')}<i>5시</i></div></div>
-      <figcaption>을지로12길 · 최근 4주 소음 센서 기준</figcaption>
-    </figure>`;
+  // 역할별 골목 건물
+  function building(kind) {
+    const shop=kind==='shop', gov=kind==='gov';
+    const c=gov?'#4169c6':shop?'#ed7047':'#239882';
+    const facade=gov?`<path fill="#8ca9e5" d="M16 42h84v44H16z"/><path d="M16 44h84M13 86h90M11 92h94" stroke="#274885" stroke-width="5"/>
+      ${[19,38,57,76,92].map(x=>`<path fill="#fff" d="M${x} 46h6v37h-6z"/>`).join('')}
+      <path fill="#385ba1" d="M8 43 58 16l50 27Z"/><path fill="#d8e4fa" d="M21 40 58 21l37 19Z"/><circle cx="58" cy="33" r="5" fill="#fff" stroke="#5480d7" stroke-width="2"/>
+      <path stroke="#294782" stroke-width="2" d="M58 17V3"/><path fill="#f19d46" d="M59 3h17l-4 5 4 4H59z"/>`
+      :shop?`<rect x="18" y="27" width="78" height="63" rx="3" fill="#ffdc9c"/><path fill="#774a47" d="M23 46h66v44H23z"/><path fill="#283e63" d="M26 49h39v29H26zm44 0h16v41H70z"/><path fill="#ffcf69" d="M29 54h14v20H29zm17 0h16v20H46zm27 0h10v17H73z"/>
+      ${Array.from({length:7},(_,i)=>`<path fill="${i%2?'#fff2cf':c}" d="M${18+i*11} 27h11l${(i-2)*2} 17q0 12-6.5 12t-6.5-12Z"/>`).join('')}<rect x="18" y="21" width="78" height="8" rx="3" fill="#a9473d"/><rect x="39" y="12" width="36" height="12" rx="3" fill="#fff4db" stroke="#dd7042" stroke-width="3"/><path d="M34 92V81m22 0v11m-29-11h36" stroke="#72432a" stroke-width="4"/>`
+      :`<path fill="#6cb9a9" d="M17 89V37h34V13h37v76Z"/><path fill="#b5e7d5" d="M12 89V36h30V13h34v76Z"/><path stroke="#245667" stroke-width="5" d="M10 36h33m-4-23h51"/><path fill="#236478" d="M23 90V72h11v18m18 0V72h12v18"/>
+      ${[20,33,48,61].map((x,i)=>[24,43,59].filter(y=>i>1||y>25).map(y=>`<rect width="8" height="9" rx="1" x="${x}" y="${y}" fill="${(x+y)%2?'#ffe18a':'#2d6c83'}"/>`).join('')).join('')}` ;
+    return `<svg class="building" viewBox="0 0 120 104" aria-hidden="true"><ellipse cx="60" cy="94" rx="55" ry="6" fill="${c}" opacity=".16"/><circle cx="55" cy="55" r="44" fill="${c}" opacity=".1"/>${facade}<path d="M99 94V73" stroke="#544033" stroke-width="4"/><rect x="91" y="51" width="17" height="32" rx="9" fill="#368970"/><circle cx="105" cy="73" r="8" fill="#78b470"/><path d="M7 91q-2-10 7-10 4-13 10 0 9 0 5 10" fill="#459475"/><path d="M20 13v10m-5-5h10M101 22v8m-4-4h8" stroke="#f6b743" stroke-width="3" stroke-linecap="round"/></svg>`;
   }
   function renderHome() {
-    const card = (href, tag, title, desc, cls) => `<a class="hm-card ${cls || ''}" href="${href}"><span class="hm-tag">${tag}</span><b>${title}</b><span>${desc}</span></a>`;
+    const card=(href,kind,title,desc)=>`<a class="hm-card ${kind}" href="${href}"><div><b>${title} ${Bam.icon('next',17)}</b><span>${desc}</span></div>${building(kind)}</a>`;
     $('view').innerHTML = `
       <section class="hm">
         <div class="hm-hero">
           <div>
-            <p class="hm-kick">팀 반딧불이 · 2026 서울 야간경제 활성화 해커톤</p>
-            <h1>조용한 골목엔 밤을 더 열고, 시끄러워지면 그 시간만 다시 닫습니다.</h1>
-            <p class="hm-lead">골목마다 시간대별 야외 영업 한도를 정해요. 남는 자리는 이웃 가게에 팔고, 소음 센서가 기준을 넘은 시간대만 다음 주에 줄여요. 판매 금액 일부는 주민 기금으로 쌓여요.</p>
+            <p class="hm-kick">${Bam.icon('pin',18)} 서울 중구 · 을지로12길과 신당5동</p>
+            <h1>조용한 골목에<br> 더 긴 <em>밤을.</em></h1>
+            <p class="hm-lead">남는 야외 자리를 이웃과 거래하고 수익을 주민과 나눠요.</p>
           </div>
-          ${homeStrip()}
         </div>
+        <div class="hm-roles"><h2>어떤 역할로 시작할까요?</h2><span>체험용 · 실제 결제와 민원 접수는 없어요</span></div>
         <div class="hm-grid">
-          ${card('#demo', '노트북', '발표 보기', '서울 지도에서 시작해 을지로와 신당5동까지, 9장면으로 봐요. 방향키로 넘겨요.', 'main')}
-          ${card('merchant.html', '휴대폰', '사장님 앱', '오늘 펼 야외 면적을 정하고, 남는 자리를 팔거나 이웃 자리를 사요.')}
-          ${card('resident.html', '휴대폰', '주민 앱', '오늘 밤 소음 예보를 보고, 야장을 신고하고, 동네 기금 쓰임새에 투표해요.')}
-          ${card('#gov', '노트북', '자치구 화면', '골목별 소음 판정, 신고 처리, 주간 보고서를 한 화면에서 봐요.')}
-        </div>
-        <div class="hm-try">
-          <h2>1분 체험</h2>
-          <ol>
-            <li><a href="#merchant">상인 탭</a>을 열고, 왼쪽 <b>상인 A</b>에서 밤 11시~새벽 1시 야외 면적을 4㎡ 줄여 저장해요.</li>
-            <li>오른쪽 <b>상인 B</b>의 자리 구매에서 방금 올라온 자리를 사요. 상인 A 화면에 판매 알림이 떠요.</li>
-            <li><a href="#resident">주민 탭</a>에서 상인 A를 밤 11시~새벽 1시 26㎡로 신고해요. 옆 상인 A 화면에 신고 확인 알림이 떠요.</li>
-            <li><a href="#gov">자치구 탭</a>에서 거래·신고·주민 기금을 보고, 위쪽 <b>밤 마감</b>을 두 번 눌러 주 판정까지 확인해요.</li>
-          </ol>
-          <p class="hm-note">${NET.on ? '공유판에 연결돼 있어 같은 Wi-Fi의 휴대폰과 기록을 함께 봐요.' : '기록은 이 브라우저에만 저장돼요.'} 처음으로 돌리려면 자치구 탭 위쪽 <b>시연 초기화</b>를 눌러 주세요.</p>
+          ${card('merchant.html','shop','사장님으로 시작하기','야외 자리 등록 · 구매 · 정산')}
+          ${card('resident.html','house','주민으로 시작하기','소음 예보 · 신고 · 기금 투표')}
+          ${card('#gov','gov','자치구 관리자로 시작하기','소음 판정 · 거래 현황 · 주간 보고')}
         </div>
       </section>`;
   }
 
   function render() {
-    document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === ui.tab));
-    document.body.classList.toggle('mode-demo', ui.tab === 'demo');
+    document.querySelectorAll('[data-tab]').forEach((tab) => {
+      if (tab.dataset.tab === ui.tab) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    });
+    document.body.classList.toggle('mode-gov', ui.tab === 'gov');
     document.body.classList.toggle('mode-home', ui.tab === 'home');
     document.body.classList.toggle('mode-phones', ui.tab === 'merchant' || ui.tab === 'resident');
     renderClock();
     renderNet();
-    if (ui.tab !== 'demo' && window.Demo) window.Demo.unmount();
-    if (ui.tab !== 'merchant' && ui.tab !== 'resident') delete $('view').dataset.phones;
     if (ui.tab === 'home') renderHome();
-    else if (ui.tab === 'demo') window.Demo.mount($('view'));
-    else if (ui.tab === 'gov') renderGov();
-    else renderPhones(ui.tab);
+    else if (ui.tab === 'gov') {
+      delete $('view').dataset.phones;
+      renderGov();
+    } else window.Live.renderPhones(ui.tab);
   }
 
   // ── 동작 ────────────────────────────────────────────
@@ -496,22 +491,35 @@
     if (ui.join && e.target.closest('#joinOv')) { ui.join = false; renderJoin(); return; }
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.tab) { ui.tab = b.dataset.tab; history.replaceState(null, '', ui.tab === 'home' ? location.pathname + location.search : '#' + ui.tab); render(); window.scrollTo(0, 0); return; }
+    if (b.dataset.review && ui.tab === 'gov' && (!NET.on || NET.host)) {
+      const confirmed = b.dataset.action === 'confirm';
+      const result = dispatch({ type: 'REVIEW_REPORT', id: b.dataset.review, confirmed });
+      if (result.ok) {
+        render();
+        toast(confirmed ? '위반 확인 · 다음 영업일부터 한도 20% 축소' : '조치 없이 종료했어요', 'ok');
+      }
+      return;
+    }
     if (b.id === 'gvCopy') { copyReport(); return; }
     if (b.id === 'endNight') { endNight(); return; }
     if (b.id === 'net') { ui.join = !ui.join; renderJoin(); return; }
     if (b.id === 'reset') {
-      if (!confirm(NET.on ? '공유판을 처음 상태로 되돌릴까요? 연결된 모든 기기의 거래·기금·신고가 지워집니다. (지운 기록은 파일로 보관)' : '시연을 처음 상태로 되돌릴까요? 거래·기금·신고가 모두 지워집니다.')) return;
+      if (!confirm(NET.on ? '공유판을 처음 상태로 되돌릴까요? 연결된 모든 기기의 거래·기금·신고가 지워집니다. (지운 기록은 파일로 보관)' : '체험을 처음 상태로 되돌릴까요? 거래·기금·신고가 모두 지워집니다.')) return;
       if (NET.on) { hostReset(); return; }
       st = seeded(E.createState(D)); save(); render(); toast('처음 상태로 되돌렸습니다', 'ok');
     }
   });
 
-  // QR·주소창으로 #탭 이 바뀌면 그 탭으로
   window.addEventListener('hashchange', () => {
-    const t = (location.hash || '').replace('#', '');
-    const want = ['home', 'demo', 'gov', 'merchant', 'resident'].includes(t) ? t : 'home';
-    if (want !== ui.tab) { ui.tab = want; render(); }
+    const next = currentTab();
+    if (next !== ui.tab) { ui.tab = next; render(); window.scrollTo(0, 0); }
+  });
+
+  // 브라우저 뒤로 가기로 복원된 화면에도 다른 역할의 최신 기록을 반영한다.
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted || NET.on) return;
+    st = seeded(load() || E.createState(D));
+    render();
   });
 
   // 혼자 쓰는 모드: 상인·주민 탭 안의 앱(같은 브라우저)이 기록을 바꾸면 따라간다

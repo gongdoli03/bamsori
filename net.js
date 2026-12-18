@@ -28,11 +28,18 @@
     /** 공유판 서버가 있으면 {epoch, n, host, url, devices}, 없으면 null */
     async hello() {
       if (!/^https?:$/.test(location.protocol)) return null;
-      if (/\.github\.io$/i.test(location.hostname)) return null;   // 배포 사이트엔 공유판이 없음 → 묻지 않음(콘솔 404 방지)
-      try {
-        const r = await call('/api/hello?' + q({ dev }), {}, 1500);
-        return r.status === 200 && r.body && typeof r.body.epoch === 'string' ? r.body : null;
-      } catch (e) { return null; }
+      if (!/\.github\.io$/i.test(location.hostname)) {
+        // 여러 대가 한꺼번에 접속해 첫 요청이 지연되면 한 번 더 연결한다.
+        for (let n = 0; n < 2; n++) {
+          try {
+            const r = await call('/api/hello?' + q({ dev }), {}, 2000);
+            if (r.status === 200 && r.body && typeof r.body.epoch === 'string') return r.body;
+            break;
+          } catch (e) { if (!navigator.onLine) break; }
+        }
+      }
+      window.Bam?.prepareOffline();
+      return null;
     },
     /** since 다음 줄부터. wait면 새 줄이 생길 때까지 서버가 붙잡는다(최대 20초). */
     log(epoch, since, wait) {

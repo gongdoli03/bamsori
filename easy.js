@@ -3,6 +3,16 @@
 (function () {
   'use strict';
   try { if (window.top !== window) document.documentElement.classList.add('in-frame'); } catch (e) { /* 계속 */ }   // 노트북 상인·주민 탭 안
+  const icons = {
+    tonight: 'M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14ZM17 3v6m-3-3h6',
+    buy: 'M5 8h14l1 13H4L5 8Zm4 2V6a3 3 0 0 1 6 0v4',
+    money: 'M20 9V6H5a2 2 0 0 1 0-4h12v4M3 4v14a2 2 0 0 0 2 2h15v-5m1-5h-5a2.5 2.5 0 0 0 0 5h5z',
+    report: 'M5 21V3m0 1c6-5 9 4 15 0v10c-6 4-9-5-15 0',
+    fund: 'M3 17h3l5 3 10-6q-1-3-8 1m-10-3h5l5 2v2H9M12 11V7Q5 7 5 2q7 0 7 5 0-6 8-6-1 7-8 6'
+  };
+  document.querySelectorAll('.e-nav button').forEach(b => {
+    b.querySelector('i').innerHTML = `<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[b.dataset.go]}"/></svg>`;
+  });
   const TABLE = 2;   // 야외 테이블 1개(의자 포함) ≈ 2㎡ (노트북 화면의 신고 안내와 같은 가정)
   const TIME = {
     '21-23': '밤 9시~11시', '23-01': '밤 11시~새벽 1시', '01-03': '새벽 1시~3시', '03-05': '새벽 3시~5시',
@@ -59,7 +69,37 @@
     };
   }
 
+  const {icon,sheet} = window.Bam;
+  function brand(role){
+    return `<a href="${Bam.home}" target="_top" class="e-brand"><img src="mark.svg" width="28" alt="">밤소리 예산</a><span class="e-role">${role}</span>`;
+  }
+  function header(role,title,desc){
+    return `<header class="e-top">
+      <div class="e-top-r">${brand(role)}<span class="spacer"></span>${Easy.netBadge()}
+      <button class="e-bell" data-history aria-label="알림함">${icon('bell',22)}</button></div>
+      <div class="e-where"><button class="e-change" data-pick="1" aria-label="${esc(title)} 변경">${esc(title)}${icon('down',17)}</button><span>${esc(desc)}</span></div></header>`;
+  }
+  // 원장에서 현재 가게 또는 내 주민 ID와 관련된 내역만 다시 만든다.
+  function inbox(shop,zone){
+    const S=window.Store, s=S.state, events=[];
+    for(const t of s.trades){
+      const sale=t.seller===shop;
+      if(shop ? (!sale&&t.buyer!==shop) : t.zone!==zone)continue;
+      const amount=shop ? (sale?t.split.seller:t.split.total) : t.split.resident;
+      const title=shop ? (sale?'자리 판매':'자리 구매') : '동네 기금 적립';
+      const hours=window.DATA.slots.find(sl=>sl.k===t.slot).hours;
+      events.push({id:t.id,day:t.day,slot:t.slot,icon:'wallet',title,detail:Easy.m2(t.sp/hours)+' · '+(shop&&!sale?'−':'+')+won(amount)});
+    }
+    for(const r of s.reports){
+      if(shop ? r.shop!==shop || !r.confirmed : r.resident!==S.meId(zone))continue;
+      events.push({id:r.id,day:r.day,slot:r.slot,icon:'flag',title:r.confirmed===null?'확인 대기':r.confirmed?'위반 확인':'조치 없음',detail:esc(s.shops[r.shop].name)+' · '+esc(r.reason)});
+    }
+    events.sort((a,b)=>Number(b.id.slice(1))-Number(a.id.slice(1)));
+    const box=sheet('알림함',`<div class="inbox">${events.map(e=>`<article><i>${icon(e.icon)}</i><div><small>${e.day}일차 · ${TIME[e.slot]}</small><b>${e.title}</b><span>${e.detail}</span></div></article>`).join('')||'<p>아직 거래나 신고 기록이 없어요.</p>'}</div>`);
+    box.dataset.inbox='';
+  }
   window.Easy = {
+    brand, header, inbox,
     notify, weekNotice,
     /** 골목 시간대별 축소 단계 */
     levels: (E, D, st, zk) => Object.fromEntries(E.zoneView(D, st, zk).map((v) => [v.k, v.level])),
@@ -89,14 +129,13 @@
     /** 밤 띠: segs = [{k, c:'g|y|r|n|off', big, sub, word, jump}] — 밤 9시~새벽 5시 한 줄 */
     nightStrip(segs, label) {
       const seg = (x) => {
-        const inner = `<b>${x.big}</b><span>${x.sub}</span>`;
+        const inner = `<time>${x.k.replace("-", "–")}시</time><b>${x.big}</b><span>${x.sub}</span>`;
         const cls = `e-seg ${x.c}${x.word ? ' word' : ''}`;
         const aria = `${TIME[x.k] || x.k} ${String(x.big).replace(/<[^>]+>/g, '')} ${x.sub}`;
-        return x.jump ? `<button class="${cls}" data-jump="${x.k}" aria-label="${aria}">${inner}</button>`
+        return x.jump ? `<button class="${cls}" data-jump="${x.target || x.k}" aria-label="${aria}${x.action ? ' · ' + x.action : ''}">${inner}</button>`
           : `<div class="${cls}" role="listitem" aria-label="${aria}">${inner}</div>`;
       };
-      return `<div class="e-night" aria-label="${label || '오늘 밤'}"><div class="e-night-bar" role="list">${segs.map(seg).join('')}</div>
-        <div class="e-night-ruler" aria-hidden="true"><span>밤 9시</span><span>11시</span><span>새벽 1시</span><span><i>3시</i><i>5시</i></span></div></div>`;
+      return `<section class="e-night"><h2>${label}</h2><p>${label.includes("소음") ? "최근 4주 센서 기록 기준" : "시간대별 야외 면적"}</p><div class="e-night-bar" aria-label="${label}">${segs.map(seg).join('')}</div></section>`;
     },
     /** 입력 중(선택 상자)이면 손 뗀 뒤 다시 그리기 */
     whenIdle(fn) {
