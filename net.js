@@ -28,6 +28,7 @@
     /** 공유판 서버가 있으면 {epoch, n, host, url, devices}, 없으면 null */
     async hello() {
       if (!/^https?:$/.test(location.protocol)) return null;
+      if (/\.github\.io$/i.test(location.hostname)) return null;   // 배포 사이트엔 공유판이 없음 → 묻지 않음(콘솔 404 방지)
       try {
         const r = await call('/api/hello?' + q({ dev }), {}, 1500);
         return r.status === 200 && r.body && typeof r.body.epoch === 'string' ? r.body : null;
