@@ -1,12 +1,11 @@
 /* 밤소리 사장님 앱 — 시간대별 면적 / 자리 구매 / 정산
- * 화면 말: SP → 야외 면적 "24㎡", ×0.8 → "20% 축소", 신규 예산 → "신규 자리". 규칙은 engine.js 그대로. */
+ * 화면 말: SP → 야외 면적 "24㎡", ×0.8 → "20% 축소", 거래 규칙은 engine.js에서 처리한다. */
 (function () {
   'use strict';
   const E = window.Engine, D = window.DATA, S = window.Store, X = window.Easy;
   const { $, esc, won } = X;
   const SKEY = 'bamsori-my-shop' + (Bam.live ? '-live' : '');
   const TABS = ['tonight', 'buy', 'money'];
-  const NEW_CHUNK = 24;   // 새로 연 자리는 12㎡ × 2시간씩 판다
   const fixed = new URLSearchParams(location.search).get('shop');   // 노트북 상인 탭에 띄울 때 ?shop=A (저장 안 함)
   const saved = fixed || (() => { try { return localStorage.getItem(SKEY); } catch (e) { return null; } })();
   const ui = {
@@ -24,8 +23,7 @@
   /** 시간대 상태: c(색) · short(띠) · text(카드) */
   function slotState(shop, v) {
     const z = D.zones[shop.zone], base = z.baseSlots.includes(v.k);
-    if (!base && !v.isNew) return { c: 'off', short: '영업 제한', text: '야외 영업 제한' };
-    if (!base && shop.hold[v.k] === 0) return v.newOpen ? { c: 'n', short: '신규 판매', text: '' } : { c: 'r', short: '판매 중단', text: '' };
+    if (!base) return { c: 'off', short: '영업 제한', text: '야외 영업 제한' };
     if (v.level > 0) return { c: 'r', short: `${X.cut(v.mult)} 축소`, text: `${X.cut(v.mult)} 축소 중 · 지난주 소음 기준 초과` };
     if (v.median4 > v.lim) return { c: 'y', short: '주의', text: `주의 · 이번 주도 기준을 넘으면 다음 주 ${X.cut(E.MULT[1])} 축소` };
     return { c: 'g', short: '정상', text: '정상 운영' };
@@ -47,12 +45,6 @@
     const S0 = slotState(shop, v);
     // 두 심야 시간대는 같은 사유이므로 안내를 한 번만 표시한다.
     if (S0.c === 'off') return hasNotice ? '' : `<section class="e-card slot off" id="slot-${k}"><h3>${X.time(k)}</h3><p class="e-slot-s off">${S0.text}</p></section>`;
-    if (!base && hold === 0) {
-      return `<section class="e-card slot ${S0.c}" id="slot-${k}"><h3>${X.time(k)} <span class="e-tag new">신규</span></h3>
-        ${v.newOpen ? `<p class="e-hint">신규 자리 구매 후 영업 가능</p>
-          <button class="e-btn sec" data-go="buy">신규 자리 구매하기</button>`
-          : '<p class="e-slot-s r" style="margin:0">이번 주 판매 중단 · 소음 기준 초과</p>'}</section>`;
-    }
     const use = E.usable(st(), shop, k), maxArea = Math.floor(use / h);
     const reg = shop.reg[k], draft = ui.draft[k] !== undefined ? ui.draft[k] : reg;
     const status = [S0.c, S0.text];
@@ -110,23 +102,12 @@
   }
   function offerCard(l) {
     const z = D.zones[l.zone], v = view(l.zone, l.slot), h = hours(l.slot);
-    const sp = l.sp, split = l.kind === 'new' ? E.splitNew(sp, z.price) : E.splitTrade(sp, z.price, v.level);
+    const fits = me().hold[l.slot] + l.sp <= v.holdLimit;
+    const sp = l.sp, split = E.splitTrade(sp, z.price, v.level);
     return `<section class="e-card"><div class="e-offer">
       <div><div class="who">${esc(st().shops[l.seller].name)}</div>
         <div class="what">${seats(sp / h)}</div><div class="when">${X.time(l.slot)}</div></div>
-      <button class="e-btn" data-buy="${l.id}" data-ver="${l.version}">구매 · ${won(split.total)}</button></div></section>`;
-  }
-  function newCard(shop) {
-    const z = D.zones[shop.zone], v = view(shop.zone, z.newSlot), h = hours(z.newSlot);
-    if (!v.newOpen) return `<section class="e-card"><h3>${X.time(z.newSlot)} <span class="e-tag new">신규</span></h3>
-      <p class="e-slot-s r" style="margin:0">이번 주 판매 중단 · 소음 기준 초과</p></section>`;
-    if (v.newLeft < NEW_CHUNK) return `<section class="e-card"><h3>${X.time(z.newSlot)} <span class="e-tag new">신규</span></h3><p class="e-hint" style="margin:0">이번 주 신규 자리가 모두 판매됐어요</p></section>`;
-    const split = E.splitNew(NEW_CHUNK, z.price);
-    return `<section class="e-card hl"><div class="e-offer">
-      <div><div class="who"><span class="e-tag new">신규</span> 상생협의체</div>
-        <div class="what">${seats(NEW_CHUNK / h)}</div><div class="when">${X.time(z.newSlot)} · 남은 자리 ${X.m2(v.newLeft / h)}</div></div>
-      <button class="e-btn" data-buynew="1">구매 · ${won(split.total)}</button></div>
-</section>`;
+      ${fits ? `<button class="e-btn" data-buy="${l.id}" data-ver="${l.version}">구매 · ${won(split.total)}</button>` : `<span class="e-hint">구매 시 한도 초과<br>최대 ${seats(v.holdLimit/h)}</span>`}</div></section>`;
   }
   function receiptCard(r) {
     const parts = [['판매 가게', r.split.seller, 'var(--cool)'], ['주민 기금', r.split.resident, 'var(--fly)'], ['관리비', r.split.mgmt, 'var(--amb)'], ['운영비', r.split.platform, '#8a93b5']]
@@ -144,18 +125,16 @@
       ${ui.receipt ? receiptCard(ui.receipt) : ''}
       <h3 class="e-q">이웃 가게 판매 자리</h3>
       ${offers.length ? offers.map(offerCard).join('') : '<div class="e-note">지금 판매 중인 자리가 없어요.</div>'}
-      <h3 class="e-q">신규 자리</h3>
-      ${newCard(shop)}
       ${Bam.hoursNotice(shop.zone)}`;
   }
   function confirmPurchase(id,version) {
     const shop=me(), day=st().day, z=D.zones[shop.zone];
-    const l=id ? st().listings.find(o=>o.id===id) : null;
-    if(id && (!l||l.status!=='open'||l.version!==version))return X.toast('이미 바뀐 자리예요. 다시 확인해 주세요.','ng');
-    const k=l?l.slot:z.newSlot, amount=l?l.sp:NEW_CHUNK;
-    const price=l?E.splitTrade(amount,z.price,view(shop.zone,k).level):E.splitNew(amount,z.price);
+    const l=st().listings.find(o=>o.id===id && o.kind==='trade');
+    if(!l||l.status!=='open'||l.version!==version)return X.toast('이미 바뀐 자리예요. 다시 확인해 주세요.','ng');
+    const k=l.slot, amount=l.sp;
+    const price=E.splitTrade(amount,z.price,view(shop.zone,k).level);
     const rows=[['판매 가게',price.seller],['주민 기금',price.resident],['관리비',price.mgmt],['운영비',price.platform]];
-    const seller=l?st().shops[l.seller].name:'상생협의체';
+    const seller=st().shops[l.seller].name;
     const html=`<div class="order"><small>${esc(seller)} · ${X.time(k)}</small>
       <strong>${seats(amount/hours(k))} <span>${won(price.total)}</span></strong></div>
       ${rows.filter(row=>row[1]>0).map(([text,v])=>`<div class="e-row"><span>${text}</span><b>${won(v)}</b></div>`).join('')}
@@ -165,7 +144,7 @@
       if(now.day!==day||shop.id!==ui.shop|| (id&&(!current||current.status!=='open'||current.version!==version||current.sp!==amount))){
         X.toast('거래 조건이 바뀌었어요. 다시 확인해 주세요.','ng');render();return;
       }
-      if(id)buy(id,version);else buyNew();
+      buy(id,version);
       render();window.scrollTo(0,0);
     });
     dialog.dataset.order='';
@@ -180,17 +159,6 @@
     ui.receipt = { slot: l.slot, area: l.sp / h, split };
     X.toast('구매 완료', 'ok');
   }
-  function buyNew() {
-    const shop = me(), z = D.zones[shop.zone], k = z.newSlot;
-    const split = E.splitNew(NEW_CHUNK, z.price);
-    const out = S.commit([{ type: 'LIST_NEW', zone: shop.zone, slot: k, sp: NEW_CHUNK },
-      (s, prev) => ({ type: 'BUY', buyer: shop.id, listing: prev.result.listing.id, version: prev.result.listing.version }),
-      addToReg(k, NEW_CHUNK)], { onLost: () => { ui.receipt = null; render(); } });
-    if (!out.ok) return;
-    ui.receipt = { slot: k, area: NEW_CHUNK / hours(k), split };
-    X.toast('구매 완료', 'ok');
-  }
-
   // ── 정산 ──────────────────────────────────────────
   function viewMoney(shop) {
     const mine = st().trades.filter((t) => t.seller === shop.id || t.buyer === shop.id).slice().reverse();
@@ -251,7 +219,6 @@
     }
     if (b.dataset.reg) { register(b.dataset.reg); render(); return; }
     if (b.dataset.buy) confirmPurchase(b.dataset.buy,Number(b.dataset.ver));
-    if (b.dataset.buynew) confirmPurchase();
   });
 
   // 다른 휴대폰에서 생긴 일 알리기: 내 자리가 팔림 · 야외 영업 위반 확인 · 주 판정

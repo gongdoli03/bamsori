@@ -52,7 +52,7 @@
   window.Bam = {
     hoursNotice,
     icon, sheet, live,
-    ledgerKey: live ? 'bamsori-live-v1' : 'bamsori-mvp-v1',
+    ledgerKey: live ? 'bamsori-live-v2' : 'bamsori-mvp-v2',
     home: live ? 'demo/index.html' + (document.body.classList.contains('resident') ? '#resident' : '#merchant') : 'index.html'
   };
   document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon,18)+el.innerHTML);

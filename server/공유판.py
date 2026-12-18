@@ -44,7 +44,7 @@ FILES = {  # 내보내는 파일은 이것뿐
     'store.js': 'text/javascript; charset=utf-8', 'easy.js': 'text/javascript; charset=utf-8',
     'easy.css': 'text/css; charset=utf-8',
 }
-TYPES = {'REGISTER', 'LIST', 'LIST_NEW', 'BUY', 'REPORT', 'REVIEW_REPORT', 'VOTE', 'END_NIGHT', 'CLOSE_WEEK'}
+TYPES = {'REGISTER', 'LIST', 'BUY', 'REPORT', 'REVIEW_REPORT', 'VOTE', 'END_NIGHT', 'CLOSE_WEEK'}
 HOST_ONLY = {'REVIEW_REPORT', 'END_NIGHT', 'CLOSE_WEEK'}
 MAX_BODY = 16 * 1024
 MAX_ACTS = 4

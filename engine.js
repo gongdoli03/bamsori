@@ -210,6 +210,7 @@
         slots[sl.k] = {
           level: 0, history: z.inc[sl.k].slice(),
           baseSP, totalSP: baseSP,
+          maxHoldSP: z.maxArea?.[sl.k] != null ? z.maxArea[sl.k] * sl.hours : null,
           newSPWeek: sl.k === z.newSlot ? z.newSPWeek : 0, newSold: 0,
         };
       });
@@ -236,7 +237,7 @@
   function holdLimit(st, zk, k) {
     const zs = st.zones[zk].slots[k];
     const total = Math.round(zs.baseSP * MULT[zs.level]) + (zs.level === 0 ? zs.newSPWeek : 0);
-    return Math.floor(total * HOLD_LIMIT);
+    return Math.min(zs.maxHoldSP ?? Infinity, Math.floor(total * HOLD_LIMIT));
   }
   function listedSP(st, shopId, k) {
     return sum(st.listings.filter((l) => l.status === 'open' && l.seller === shopId && l.slot === k).map((l) => l.sp));
@@ -314,7 +315,7 @@
       case 'LIST_NEW': {
         const z = DATA.zones[a.zone], zs = st.zones[a.zone] && st.zones[a.zone].slots[a.slot];
         if (!z || !zs) return fail(state, 'NO_SUCH');
-        if (a.slot !== z.newSlot) return fail(state, 'NOT_NEW_SLOT');
+        if (!z.newSlot || a.slot !== z.newSlot) return fail(state, 'NOT_NEW_SLOT');
         if (zs.level > 0) return fail(state, 'NEW_BLOCKED', `${slotOf(DATA, a.slot).lab}이 허용치를 넘어 이번 주 신규 예산은 팔지 않음`);
         const left = zs.newSPWeek - zs.newSold - sum(st.listings.filter((l) => l.status === 'open' && l.kind === 'new' && l.zone === a.zone).map((l) => l.sp));
         if (!(a.sp > 0) || a.sp > left) return fail(state, 'NOT_ENOUGH', `이번 주 남은 신규 예산은 ${left} SP`);
@@ -334,9 +335,10 @@
         const sp = a.sp === undefined ? l.sp : a.sp;
         if (!(sp > 0) || sp > l.sp) return fail(state, 'BAD_INPUT');
         const zs = st.zones[l.zone].slots[l.slot];
+        if (l.kind === 'new' && DATA.zones[l.zone].newSlot !== l.slot) return fail(state, 'NOT_NEW_SLOT');
         if (l.kind === 'new' && zs.level > 0) return fail(state, 'NEW_BLOCKED');
         const lim = holdLimit(st, l.zone, l.slot);
-        if (buyer.hold[l.slot] + sp > lim) return fail(state, 'HOLD_LIMIT', `보유 한도 초과: 이 시간대 최대 ${lim} SP (골목 예산의 30%)`);
+        if (buyer.hold[l.slot] + sp > lim) return fail(state, 'HOLD_LIMIT', zs.maxHoldSP === lim ? `가게당 최대 ${lim / slotOf(DATA, l.slot).hours}㎡까지 가능해요` : `보유 한도 초과: 이 시간대 최대 ${lim} SP (골목 예산의 30%)`);
         const z = DATA.zones[l.zone];
         const split = l.kind === 'new' ? splitNew(sp, z.price) : splitTrade(sp, z.price, zs.level);
         // 이동
@@ -475,6 +477,19 @@
       };
       cut -= takeFrom(users, cut);
       if (cut > 0) cut -= takeFrom(shops.filter((s) => s.hold[k] > 0), cut);
+    } else if (zs.maxHoldSP != null) {
+      // 회복분은 한도에 여유가 있는 가게에만 나눠 준다.
+      let left = delta;
+      while (left > 0) {
+        const eligible = shops.filter(s => s.hold[k] < zs.maxHoldSP);
+        if (!eligible.length) break;
+        const share = Math.max(1, Math.floor(left / eligible.length));
+        for (const s of eligible) {
+          const add = Math.min(share, left, zs.maxHoldSP - s.hold[k]);
+          s.hold[k] += add;
+          left -= add;
+        }
+      }
     } else {
       const each = Math.floor(delta / shops.length);
       let rest = delta - each * shops.length;

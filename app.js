@@ -359,13 +359,13 @@
       ['골목 총량 (첫날)', `지금 펴는 만큼 그대로 · 가게 ${D.shopsPerZone}곳 × ${D.shopBaseArea}㎡ = 시간대마다 ${D.shopsPerZone * D.shopBaseArea}㎡`],
       ['소음 기준 (주말 밤이 평일 밤보다)', slots],
       ['판정', '최근 4주 가운데 값이 기준을 넘으면 다음 주 그 시간만 20% 축소, 최대 두 단계(36% 축소)'],
-      ['신규 자리', zoneKeys().filter((zk) => D.zones[zk].newSPWeek).map((zk) => `${D.zones[zk].name} ${slotLab(D.zones[zk].newSlot)} 금·토 밤마다 ${m2(D.zones[zk].newSPWeek / 4)}`).join(' · ')],
-      ['분배', '가게끼리 거래: 판매 가게 70 · 주민 기금 15 · 관리비 10 · 운영비 5 / 신규 자리: 주민 기금 60 · 관리비 30 · 운영비 10'],
+      ['신당5동 시범 운영', '밤 11시~새벽 1시에는 가게당 최대 24㎡까지 허용합니다.'],
+      ['분배', '가게끼리 거래: 판매 가게 70 · 주민 기금 15 · 관리비 10 · 운영비 5'],
       ['독점·신고', `한 가게 최대 보유 골목 전체의 30% · 신고 하루 ${E.REPORTS_PER_DAY}회 · 문제없이 ${E.PENALTY_CLEAN_NIGHTS}번 영업하면 회복`],
     ];
     return `<section class="card" aria-labelledby="h-rule">
       <h2 id="h-rule">구청이 정하는 값</h2>
-      <p class="sub">협약(상생협의체)과 조례 특례로 시범 전에 정하고, 시범 중에는 바꾸지 않습니다. 구청은 돈을 걷지 않습니다.</p>
+      <p class="sub">협약과 조례 특례로 시범 전에 정하고, 시범 중에는 바꾸지 않습니다. 구청은 돈을 걷지 않습니다.</p>
       <dl class="gv-dl">${rows.map((r) => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>
     </section>`;
   }

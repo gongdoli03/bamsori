@@ -1,6 +1,6 @@
 // 화면 파일만 저장한다. 공유판 요청·원장·비공개 데이터는 캐시하지 않는다.
 const prefix='bamsori-static-'+self.registration.scope+'-';
-const cacheId=prefix+'20261218-5';
+const cacheId=prefix+'20261219-1';
 const files=['index.html','merchant.html','resident.html','app.webmanifest','app-192.png','app-512.png','mark.svg','seoul.png','common.css','easy.css','style.css','ui.js','engine.js','data.js','net.js','qr.js','app.js','store.js','easy.js','merchant.js','resident.js'];
 const assets=new Set(files.map(name=>new URL(name,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheId).then(c=>c.addAll([...assets])).then(()=>self.skipWaiting())));

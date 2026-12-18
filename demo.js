@@ -3,7 +3,10 @@
  * 숫자는 모두 engine.js가 그 자리에서 계산한 값 (체험용 원장과는 따로, 매번 같은 결과). */
 (function () {
   'use strict';
-  const E = window.Engine, D = window.DATA, M = window.MAPDATA;
+  const E = window.Engine, D = JSON.parse(JSON.stringify(window.DATA)), M = window.MAPDATA;
+  // 기존 발표 시나리오의 가정은 실제 체험용 원장과 분리한다.
+  Object.assign(D.zones.euljiro, {newSlot:'21-23', newSPWeek:480});
+  Object.assign(D.zones.sindang, {baseSlots:['21-23'], newSlot:'23-01', newSPWeek:960, maxArea:{}});
   const won = (v) => Math.round(v).toLocaleString('ko-KR') + '원';
   const man = (v) => '약 ' + (Math.round(v / 1e5) * 10).toLocaleString('ko-KR') + '만 원';   // 10만 원 단위
   const sg = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
